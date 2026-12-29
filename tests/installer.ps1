@@ -40,7 +40,7 @@ $before = (Running)[0].Id
 
 if (-not (Test-Path $run)) { New-Item $run | Out-Null }
 Set-ItemProperty $run TaskbarStats "`"$installed\TaskbarStats.exe`""
-dotnet build installer -c Release -o update -p:Version=99.0.0 --nologo -v quiet
+dotnet build installer -c Release --no-incremental -o update -p:Version=99.0.0 --nologo -v quiet
 if ($LASTEXITCODE) { throw 'The update did not build' }
 Msi '/i' "$PWD\update\TaskbarStats.msi"
 Check ((Entry).Count -eq 1 -and (Entry)[0].DisplayVersion -eq '99.0.0') 'the update replaces the old version'

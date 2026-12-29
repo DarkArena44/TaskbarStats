@@ -146,7 +146,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     static void Info(Px p, double x, double y, string value, string label)
     {
         p.Text(value, x, y, Theme.InfoTitle, Theme.InfoValue);
-        p.Text(label, x, y + 26, Theme.InfoSub, Theme.Sub);
+        p.Text(label, x, y + 24, Theme.InfoSub, Theme.Sub);
     }
 
     static Brush AreaFill(double top, double bottom) =>
@@ -228,18 +228,15 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Next(Theme.Red, "Système:", Format.Percent(c.System));
         Next(Theme.Blue, "Utilisateur:", Format.Percent(c.User));
         Next(Theme.Gray, "Inactif:", Format.Percent(100 - c.Total));
-        if (c.Efficiency is { } e) Next(Theme.Teal, "Cœurs à haute efficacité énergétique:", Format.Percent(e.Load));
-        if (c.Performance is { } f) Next(Theme.Purple, "Cœurs de performance:", Format.Percent(f.Load));
+        if (c.Efficiency is { } e) Next(Theme.Teal, "Cœurs efficaces:", Format.Percent(e.Load));
+        if (c.Performance is { } f) Next(Theme.Purple, "Cœurs performants:", Format.Percent(f.Load));
 
-        // Off-centre on purpose: the original draws this title over the value column.
         y += 8;
-        p.Text("Fréquence", 498.5, y, Theme.SectionTitle, Theme.Section, Align.Center);
-        p.Box(422, y - 1, 2, 2, 0, Theme.Rule);
-        p.Box(574, y - 1, 2, 2, 0, Theme.Rule);
+        Section(p, y, "Fréquence");
         y += 52;
         Next(null, "Tous les cœurs:", $"{c.FrequencyMHz:0} MHz");
-        if (c.Efficiency is { } e2) Next(Theme.Teal, "Cœurs à haute efficacité énergétique:", $"{e2.FrequencyMHz:0} MHz");
-        if (c.Performance is { } f2) Next(Theme.Purple, "Cœurs de performance:", $"{f2.FrequencyMHz:0} MHz");
+        if (c.Efficiency is { } e2) Next(Theme.Teal, "Cœurs efficaces:", $"{e2.FrequencyMHz:0} MHz");
+        if (c.Performance is { } f2) Next(Theme.Purple, "Cœurs performants:", $"{f2.FrequencyMHz:0} MHz");
 
         y += 8;
         Section(p, y, "Charge moyenne");
@@ -316,14 +313,14 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         p.Ring(160, 220, 104, Theme.Gray, (d.UsedPercent, Theme.RingBlue));
         p.Text(Format.Percent(d.UsedPercent), 160, 220, Theme.Ring, Theme.White, Align.Center);
-        Icons.Dot(p, 321, 142, filled: false);
-        Info(p, 354, 132, Format.DiskSpace(d.Free), "Inactive");
-        Icons.Dot(p, 321, 194, filled: true);
-        Info(p, 354, 184, Format.DiskSpace(d.Used), "Utilisée");
+        Icons.Dot(p, 321, 130, filled: false);
+        Info(p, 354, 120, Format.DiskSpace(d.Free), "Inactive");
+        Icons.Dot(p, 321, 188, filled: true);
+        Info(p, 354, 178, Format.DiskSpace(d.Used), "Utilisée");
         Icons.Arrow(p, 321, 246, up: true, Theme.Sub, 11, 9, 2);
         Info(p, 354, 236, Format.Rate(d.WriteRate), "Écriture");
-        Icons.Arrow(p, 321, 298, up: false, Theme.Sub, 11, 9, 2);
-        Info(p, 354, 288, Format.Rate(d.ReadRate), "Lecture");
+        Icons.Arrow(p, 321, 304, up: false, Theme.Sub, 11, 9, 2);
+        Info(p, 354, 294, Format.Rate(d.ReadRate), "Lecture");
 
         Section(p, 369, "Historique d'utilisation");
         TwoWay(p, history.DiskWrite, history.DiskRead);
@@ -447,7 +444,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Icons.Chip(p, 321, 162);
         Info(p, 354, 152, Format.Percent(g.VideoDecodeLoad), "Décodage vidéo");
         Icons.Memory(p, 320, 220);
-        Info(p, 354, 210, Format.Size(g.MemoryUsed, 1024), "Utilisation de la mémoire");
+        Info(p, 354, 210, Format.Size(g.MemoryUsed, 1024), "Mémoire utilisée");
         Icons.Pulse(p, 321, 279);
         Info(p, 354, 268, $"{g.Fps:0}", "FPS");
 

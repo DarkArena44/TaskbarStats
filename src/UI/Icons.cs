@@ -115,7 +115,9 @@ public static class Icons
             p.Dc.DrawImage(image, new Rect(x, cy - 10, 20, 20));
             return;
         }
-        p.Symbol("\uECAA", x + 10, cy, 11, Theme.Icon); // the Windows picture of an app without icon
+        // A plain window, as Windows shows programs without an icon.
+        p.Box(x + 1, cy - 8, 18, 16, 3, Theme.Icon);
+        p.Box(x + 3, cy - 3, 14, 9, 1, Theme.Background);
     }
 
     static ImageSource? Load(string path)

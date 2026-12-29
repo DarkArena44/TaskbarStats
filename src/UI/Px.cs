@@ -38,9 +38,10 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
 
     double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
 
+    /// <summary>Display fits the letters to whole pixels: sharper on ordinary screens, but unevenly spaced on dense ones.</summary>
     FormattedText Format(string s, FontFamily font, FontWeight weight, double size, Brush brush) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, weight, FontStretches.Normal),
-            size, brush, null, TextFormattingMode.Display, pixelsPerDip);
+            size, brush, null, pixelsPerDip < 1.5 ? TextFormattingMode.Display : TextFormattingMode.Ideal, pixelsPerDip);
 
     /// <summary>Text is drawn at its real size: the 0.5 scale of the views would disable the hinting that keeps it sharp.</summary>
     void DrawAtRealSize(FormattedText ft, double left, double top)

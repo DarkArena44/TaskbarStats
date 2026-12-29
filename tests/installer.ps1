@@ -53,3 +53,62 @@ Check (-not (Test-Path $installed)) 'its folder is gone'
 Check (-not (Test-Path $shortcut)) 'its shortcut is gone'
 Check ((Entry).Count -eq 0) 'it is no longer an installed app'
 Check (-not (Get-ItemProperty $run -ErrorAction SilentlyContinue).TaskbarStats) 'it no longer starts with Windows'
+
+# The same with the windows of the installer, in another folder. Pictures go to shots.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+$ui = [System.Windows.Automation.AutomationElement]
+New-Item shots -ItemType Directory -Force | Out-Null
+function Find($parent, $scope, $property, $value) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition $property, $value
+    for ($i = 0; $i -lt 60; $i++) {
+        $found = $parent.FindFirst($scope, $condition)
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 500
+    }
+    Shot 'missing'
+    throw "Not found: $value"
+}
+function Setup { Find $ui::RootElement 'Children' $ui::NameProperty 'Installation de TaskbarStats' }
+function Control($name) { Find (Setup) 'Descendants' $ui::NameProperty $name }
+function Press($name) { (Control $name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Shot($name) {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save("$PWD\shots\setup-$name.png")
+}
+function Open($file) { runas /trustlevel:0x20000 "msiexec /i $file /l*v $PWD\msi.log" | Out-Null }
+$folder = "$env:LOCALAPPDATA\Mes apps\TaskbarStats"
+
+Open "$PWD\dist\TaskbarStats.msi"
+Control 'Installer' | Out-Null
+$edit = Find (Setup) 'Descendants' $ui::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit)
+Shot 'choose'
+$edit.SetFocus()
+[System.Windows.Forms.SendKeys]::SendWait("^a$folder")
+Start-Sleep 1
+Press 'Installer'
+Start-Sleep -Milliseconds 1200
+Shot 'progress'
+Control 'Terminer' | Out-Null
+Shot 'done'
+Check ((Running).Count -eq 0) 'the app waits for the end of the installer'
+Press 'Terminer'
+Start-Sleep 5
+Check ((Running).Count -eq 1 -and (Running)[0].Path -eq "$folder\TaskbarStats.exe") 'it starts from the chosen folder'
+Check ((Get-ItemProperty $run).TaskbarStats -eq "`"$folder\TaskbarStats.exe`"") 'it starts with Windows'
+
+Msi '/i' "$PWD\update\TaskbarStats.msi"
+Check ((Running).Count -eq 1 -and (Running)[0].Path -eq "$folder\TaskbarStats.exe") 'an update stays in the chosen folder'
+Check ((Entry).Count -eq 1) 'there is one installed app'
+
+Open "$PWD\update\TaskbarStats.msi"
+Control 'Réparer' | Out-Null
+Shot 'installed'
+Press 'Désinstaller'
+Control 'Terminer' | Out-Null
+Shot 'removed'
+Press 'Terminer'
+Start-Sleep 2
+Check ((Running).Count -eq 0 -and -not (Test-Path $folder) -and (Entry).Count -eq 0) 'the installer removes it too'
+Check (-not (Get-ItemProperty $run -ErrorAction SilentlyContinue).TaskbarStats) 'nothing is left in the start of Windows'

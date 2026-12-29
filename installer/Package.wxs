@@ -12,6 +12,17 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/DarkArena44/TaskbarStats" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
+    <UIRef Id="Setup" />
+
+    <!-- An update goes where the app already is, and keeps its start with Windows. -->
+    <Property Id="PREVIOUSINSTALL"><RegistrySearch Id="PreviousInstall" Root="HKCU" Key="Software\TaskbarStats" Name="Installed" Type="raw" /></Property>
+    <Property Id="PREVIOUSFOLDER"><RegistrySearch Id="PreviousFolder" Root="HKCU" Key="Software\TaskbarStats" Name="Folder" Type="raw" /></Property>
+    <Property Id="PREVIOUSAUTOSTART"><RegistrySearch Id="PreviousAutostart" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="TaskbarStats" Type="raw" /></Property>
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="STARTWITHWINDOWS" Secure="yes" />
+    <SetProperty Action="SetPreviousFolder" Id="INSTALLFOLDER" Value="[PREVIOUSFOLDER]" After="AppSearch" Sequence="first" Condition="PREVIOUSFOLDER AND NOT INSTALLFOLDER" />
+    <SetProperty Action="SetStartWithWindows" Id="STARTWITHWINDOWS" Value="1" After="AppSearch" Sequence="ui" Condition="PREVIOUSAUTOSTART OR NOT PREVIOUSINSTALL" />
+
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="TaskbarStats" />
@@ -21,6 +32,7 @@
     <!-- In a user's folders, Windows Installer wants a registry value to tell that a component is there. -->
     <Component Id="App" Directory="INSTALLFOLDER" Guid="B1B7B6B0-4B55-4D0B-8B0E-6C1F1D2A9E31">
       <RegistryValue Root="HKCU" Key="Software\TaskbarStats" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\TaskbarStats" Name="Folder" Type="string" Value="[INSTALLFOLDER]" />
       <File Id="Exe" Source="..\dist\TaskbarStats.exe" />
       <File Source="..\dist\THIRD-PARTY-NOTICES.txt" />
       <File Source="..\LICENSE" Name="LICENSE.txt" />
@@ -35,7 +47,10 @@
                  Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM TaskbarStats.exe" />
     <CustomAction Id="StopApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
 
-    <!-- The app itself writes this value, from its « Lancer au démarrage de Windows » menu. -->
+    <!-- The value that the « Lancer au démarrage de Windows » menu of the app writes and deletes too. -->
+    <SetProperty Action="SetAddAutostart" Id="WixQuietExecCmdLine" Before="AddAutostart" Sequence="execute"
+                 Value="&quot;[System64Folder]reg.exe&quot; add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v TaskbarStats /t REG_SZ /d &quot;\&quot;[#Exe]\&quot;&quot; /f" />
+    <CustomAction Id="AddAutostart" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
     <SetProperty Action="SetForgetAutostart" Id="WixQuietExecCmdLine" Before="ForgetAutostart" Sequence="execute"
                  Value="&quot;[System64Folder]reg.exe&quot; delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v TaskbarStats /f" />
     <CustomAction Id="ForgetAutostart" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
@@ -44,9 +59,10 @@
 
     <InstallExecuteSequence>
       <Custom Action="StopApp" Before="InstallValidate" />
-      <Custom Action="ForgetAutostart" After="InstallFinalize" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <!-- UILevel 2 is a silent installation. -->
-      <Custom Action="StartApp" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
+      <!-- UILevel 2 is a silent installation, 5 the one with our windows: there the user decides. -->
+      <Custom Action="AddAutostart" After="InstallFinalize" Condition="NOT Installed AND UILevel = 5 AND STARTWITHWINDOWS" />
+      <Custom Action="ForgetAutostart" After="AddAutostart" Condition="(REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE) OR (NOT Installed AND UILevel = 5 AND NOT STARTWITHWINDOWS)" />
+      <Custom Action="StartApp" After="ForgetAutostart" Condition="NOT REMOVE AND UILevel &gt; 2 AND UILevel &lt; 5" />
     </InstallExecuteSequence>
   </Package>
 

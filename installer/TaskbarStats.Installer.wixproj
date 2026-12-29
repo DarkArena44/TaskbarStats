@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputName>TaskbarStats</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>fr-fr</Cultures>
     <DebugType>none</DebugType>
     <DefineConstants>Version=$(Version)</DefineConstants>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -11,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
     <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
   </ItemGroup>
 

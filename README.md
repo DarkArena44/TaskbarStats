@@ -8,9 +8,11 @@ CPU, RAM, disque, réseau et GPU à gauche de la barre des tâches de Windows.
 
 ## Installer
 
-1. Télécharge [TaskbarStats.exe](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats.exe) (Windows 10 ou 11, 64 bits).
-2. Lance-le. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ».
+1. Télécharge [TaskbarStats.msi](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats.msi) (Windows 10 ou 11, 64 bits).
+2. Ouvre-le. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ». L'app s'installe sans droits administrateur et démarre toute seule.
 3. Clic droit sur la barre, puis « Lancer au démarrage de Windows ».
+
+Ensuite, TaskbarStats est dans le menu Démarrer. Pour mettre à jour, ouvre le nouveau `.msi`. Pour désinstaller, va dans Paramètres > Applications.
 
 ## Comment ça marche
 

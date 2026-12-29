@@ -1,4 +1,4 @@
-# Builds dist\TaskbarStats.exe. Needs the .NET 10 SDK.
+# Builds the installer, dist\TaskbarStats.msi. Needs the .NET 10 SDK.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -28,3 +28,6 @@ foreach ($pack in 'microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdes
     foreach ($file in $files) { $parts += "$pack, $($file.Name)", (Get-Content $file -Raw) }
 }
 $parts -join "`n`n----------------------------------------`n`n" | Set-Content dist\THIRD-PARTY-NOTICES.txt -Encoding utf8
+
+dotnet build installer -c Release -o dist
+if ($LASTEXITCODE) { exit $LASTEXITCODE }

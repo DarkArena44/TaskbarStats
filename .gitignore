@@ -1,7 +1,9 @@
 bin/
 obj/
 dist/
+update/
 shots/
 fonts/
 selftest*.json
+msi.log
 .DS_Store

@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/windows-installer]
     tags: ['v*']
   pull_request:
 
@@ -44,13 +44,15 @@ jobs:
       - name: Run it in the real taskbar
         shell: pwsh
         run: ./tests/live.ps1
+      - name: Install, update and remove it
+        shell: pwsh
+        run: ./tests/installer.ps1
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: TaskbarStats
           path: |
-            dist/TaskbarStats.exe
-            dist/THIRD-PARTY-NOTICES.txt
+            dist/TaskbarStats.msi
             shots
             selftest.json
 
@@ -65,11 +67,11 @@ jobs:
         with:
           name: TaskbarStats
       - run: |
-          files="dist/TaskbarStats.exe dist/THIRD-PARTY-NOTICES.txt"
+          file=dist/TaskbarStats.msi
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" $files --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$GITHUB_REF_NAME" $file --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "TaskbarStats $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" $file --repo "$GITHUB_REPOSITORY" --title "TaskbarStats $GITHUB_REF_NAME" --generate-notes
           fi
         env:
           GH_TOKEN: ${{ github.token }}

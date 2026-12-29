@@ -1,0 +1,53 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- Installs for the current user only, so Windows does not ask for administrator rights. -->
+  <Package Name="TaskbarStats" Manufacturer="DarkArena44" Version="$(var.Version)" Language="1036" Codepage="1252"
+           UpgradeCode="7D0B6C0E-5B0C-4C39-9C1E-3E1B8E0F5A47" Scope="perUser">
+    <SummaryInformation Description="Installation de TaskbarStats" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Une version plus récente de TaskbarStats est déjà installée." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="app.ico" SourceFile="app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DarkArena44/TaskbarStats" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="TaskbarStats" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- In a user's folders, Windows Installer wants a registry value to tell that a component is there. -->
+    <Component Id="App" Directory="INSTALLFOLDER" Guid="B1B7B6B0-4B55-4D0B-8B0E-6C1F1D2A9E31">
+      <RegistryValue Root="HKCU" Key="Software\TaskbarStats" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+      <File Id="Exe" Source="..\dist\TaskbarStats.exe" />
+      <File Source="..\dist\THIRD-PARTY-NOTICES.txt" />
+      <File Source="..\LICENSE" Name="LICENSE.txt" />
+      <Shortcut Name="TaskbarStats" Directory="ProgramMenuFolder" Target="[#Exe]" WorkingDirectory="INSTALLFOLDER"
+                Description="CPU, RAM, disque, réseau et GPU dans la barre des tâches" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+    </Component>
+
+    <!-- Closes a running copy before Windows looks for files in use, or it would ask the user to do it. -->
+    <SetProperty Action="SetStopApp" Id="WixQuietExecCmdLine" Before="StopApp" Sequence="execute"
+                 Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM TaskbarStats.exe" />
+    <CustomAction Id="StopApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
+
+    <!-- The app itself writes this value, from its « Lancer au démarrage de Windows » menu. -->
+    <SetProperty Action="SetForgetAutostart" Id="WixQuietExecCmdLine" Before="ForgetAutostart" Sequence="execute"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v TaskbarStats /f" />
+    <CustomAction Id="ForgetAutostart" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
+
+    <CustomAction Id="StartApp" FileRef="Exe" ExeCommand="" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="StopApp" Before="InstallValidate" />
+      <Custom Action="ForgetAutostart" After="InstallFinalize" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <!-- UILevel 2 is a silent installation. -->
+      <Custom Action="StartApp" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
+  </Package>
+
+</Wix>

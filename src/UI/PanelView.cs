@@ -210,7 +210,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Icons.Pulse(p, 265, 184);
         Info(p, 298, 168, (c.FrequencyMHz / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " GHz", "Fréquence");
         Icons.Clock(p, 265, 256);
-        Info(p, 298, 240, Format.Uptime(c.Uptime), "Temps de fonctionnement");
+        Info(p, 298, 240, Format.Uptime(c.Uptime), "Allumé depuis");
 
         Section(p, 369, "Historique d'utilisation");
         Area(p, history.Cpu, 404, 544);
@@ -237,8 +237,8 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         LoadColumn(p, 107, y, "1 minute", c.Load1);
         LoadColumn(p, 296, y, "5 minutes", c.Load5);
         LoadColumn(p, 484, y, "15 minutes", c.Load15);
-        Section(p, y + 132, "Processus principaux");
-        return Processes(p, y + 182.5, c.Top, 8, Format.Percent1);
+        Section(p, y + 144, "Processus principaux");
+        return Processes(p, y + 194.5, c.Top, 8, Format.Percent1);
     }
 
     static void LoadColumn(Px p, double x, double y, string label, double value)
@@ -307,14 +307,14 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         p.Ring(160, 220, 104, Theme.Gray, (d.UsedPercent, Theme.RingBlue));
         p.Text(Format.Percent(d.UsedPercent), 160, 220, Theme.Title, Theme.White, Align.Center);
-        Icons.Dot(p, 321, 121, filled: false);
-        Info(p, 354, 106, Format.DiskSpace(d.Free), "Inactive");
-        Icons.Dot(p, 321, 187, filled: true);
-        Info(p, 354, 172, Format.DiskSpace(d.Used), "Utilisée");
-        Icons.Arrow(p, 321, 253, up: true, Theme.Sub, 11, 9, 2);
-        Info(p, 354, 238, Format.Rate(d.WriteRate), "Écriture");
-        Icons.Arrow(p, 321, 319, up: false, Theme.Sub, 11, 9, 2);
-        Info(p, 354, 304, Format.Rate(d.ReadRate), "Lecture");
+        Icons.Dot(p, 321, 114, filled: false);
+        Info(p, 354, 99, Format.DiskSpace(d.Free), "Inactive");
+        Icons.Dot(p, 321, 178, filled: true);
+        Info(p, 354, 163, Format.DiskSpace(d.Used), "Utilisée");
+        Icons.Arrow(p, 321, 242, up: true, Theme.Sub, 11, 9, 2);
+        Info(p, 354, 227, Format.Rate(d.WriteRate), "Écriture");
+        Icons.Arrow(p, 321, 306, up: false, Theme.Sub, 11, 9, 2);
+        Info(p, 354, 291, Format.Rate(d.ReadRate), "Lecture");
 
         Section(p, 369, "Historique d'utilisation");
         TwoWay(p, history.DiskWrite, history.DiskRead);

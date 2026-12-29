@@ -83,8 +83,12 @@ $folder = "$env:LOCALAPPDATA\Mes apps\TaskbarStats"
 Open "$PWD\dist\TaskbarStats.msi"
 Control 'Installer' | Out-Null
 Shot 'choose'
-[System.Windows.Forms.SendKeys]::SendWait("%n^a$folder") # Alt+N goes to the folder
+$edit = (Setup).FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*Edit*' } | Select-Object -First 1
+if (-not $edit) { throw 'No folder field' }
+$edit.SetFocus()
+[System.Windows.Forms.SendKeys]::SendWait("{HOME}+{END}$folder")
 Start-Sleep 1
+Shot 'folder'
 Press 'Installer'
 Start-Sleep -Milliseconds 1200
 Shot 'progress'

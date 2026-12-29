@@ -15,6 +15,14 @@ jobs:
       - name: Build
         shell: pwsh
         run: ./build.ps1
+      - name: Snapshots
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--snapshot', 'shots' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - name: Live
+        shell: pwsh
+        run: ./tests/live.ps1
       - name: Installer
         shell: pwsh
         run: ./tests/installer.ps1

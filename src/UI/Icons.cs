@@ -13,12 +13,7 @@ public static class Icons
 {
     static readonly Pen Thin = Px.Pen(Theme.Sub, 2), Head = Px.Pen(Theme.Icon, 2);
 
-    public static void Bars(Px p, double cx, double cy)
-    {
-        p.Box(cx - 16, cy - 4, 9, 16, 2.5, Theme.Icon);
-        p.Box(cx - 5, cy - 8, 10, 20, 2.5, Theme.Icon);
-        p.Box(cx + 7, cy - 12, 9, 24, 2.5, Theme.Icon);
-    }
+    public static void TaskManager(Px p, double cx, double cy) => p.Symbol("\uE9D9", cx, cy, 16, Theme.Icon);
 
     public static void Settings(Px p, double cx, double cy) => p.Symbol("\uE713", cx, cy, 16, Theme.Icon);
 

@@ -16,7 +16,7 @@ public enum Align { Left, Center, Right }
 /// </summary>
 public sealed class Px(DrawingContext dc, double pixelsPerDip)
 {
-    static readonly FontFamily Font = new("Segoe UI"), Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI"), Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     const double HalfCapHeight = 0.7 / 2;
 
     public DrawingContext Dc => dc;
@@ -38,16 +38,16 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
 
     double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
 
-    /// <summary>Display fits the letters to whole pixels: sharper on ordinary screens, but unevenly spaced on dense ones.</summary>
+    /// <summary>Ideal keeps the true shape and spacing of the letters, as Windows 11 does in its own windows.</summary>
     FormattedText Format(string s, FontFamily font, FontWeight weight, double size, Brush brush) =>
         new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, weight, FontStretches.Normal),
-            size, brush, null, pixelsPerDip < 1.5 ? TextFormattingMode.Display : TextFormattingMode.Ideal, pixelsPerDip);
+            size, brush, null, TextFormattingMode.Ideal, pixelsPerDip);
 
-    /// <summary>Text is drawn at its real size: the 0.5 scale of the views would disable the hinting that keeps it sharp.</summary>
+    /// <summary>Cancels the 0.5 scale of the views, and puts the baseline on a whole pixel.</summary>
     void DrawAtRealSize(FormattedText ft, double left, double top)
     {
         dc.PushTransform(new ScaleTransform(2, 2));
-        dc.DrawText(ft, new Point(Snap(left), Snap(top)));
+        dc.DrawText(ft, new Point(Snap(left), Snap(top + ft.Baseline) - ft.Baseline));
         dc.Pop();
     }
 
@@ -63,7 +63,7 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
         }
         double w = ft.WidthIncludingTrailingWhitespace;
         double left = x / 2 - align switch { Align.Center => w / 2, Align.Right => w, _ => 0 };
-        DrawAtRealSize(ft, left, Snap(cy / 2 + HalfCapHeight * st.Size) - ft.Baseline);
+        DrawAtRealSize(ft, left, cy / 2 + HalfCapHeight * st.Size - ft.Baseline);
         return w * 2;
     }
 

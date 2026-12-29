@@ -14,7 +14,7 @@ public sealed record PanelActions(Action TaskManager, Action Menu, Action Storag
 public sealed class PanelView(PanelKind kind, Histories history, PanelActions actions) : FrameworkElement
 {
     public const double PanelWidth = 592;
-    const double Left = 16, Right = 576, Middle = 296, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
+    const double Left = 16, Right = 576, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
 
     readonly List<(Rect Area, Action Run, bool Body)> _targets = [];
     Snapshot? _data;
@@ -68,7 +68,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         _scroll = Math.Clamp(_scroll, 0, MaxScroll);
         _targets.Clear();
         dc.PushTransform(new ScaleTransform(0.5, 0.5));
-        dc.DrawRoundedRectangle(Theme.Background, Px.Pen(Theme.Border, 2), new Rect(1, 1, PanelWidth - 2, h - 2), 33, 33);
+        dc.DrawRoundedRectangle(Theme.Background, Px.Pen(Theme.Border, 2), new Rect(1, 1, PanelWidth - 2, h - 2), 16, 16);
         Header(new Px(dc, dpi));
         dc.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, PanelWidth, Math.Max(0, h - HeaderHeight - BottomMargin))));
         dc.PushTransform(new TranslateTransform(0, -Math.Round(_scroll / 2 * dpi) / dpi * 2));
@@ -94,10 +94,10 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     void Header(Px p)
     {
-        Icons.Bars(p, 37, 42);
-        p.Text(Title, Middle, 41, Theme.Title, Theme.White, Align.Center);
+        p.Text(Title, 20, 43, Theme.Title, Theme.White);
+        Icons.TaskManager(p, 502, 41);
         Icons.Settings(p, 554, 41);
-        _targets.Add((new Rect(10, 14, 54, 54), actions.TaskManager, false));
+        _targets.Add((new Rect(475, 14, 52, 54), actions.TaskManager, false));
         _targets.Add((new Rect(527, 14, 54, 54), actions.Menu, false));
     }
 
@@ -125,13 +125,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     // ---- shared pieces ----
 
-    static void Section(Px p, double y, string title, bool icon = false)
-    {
-        double w = p.Text(title, Middle, y + 1, Theme.SectionTitle, Theme.Section, Align.Center);
-        var pen = Px.Pen(icon ? Theme.FaintRule : Theme.Rule, 2, round: false);
-        p.Line(pen, Left, y, Middle - w / 2 - 21, y);
-        p.Line(pen, Middle + w / 2 + 21, y, icon ? 520 : Right, y);
-    }
+    static void Section(Px p, double y, string title) => p.Text(title, 20, y, Theme.Strong, Theme.White);
 
     void HeadButton(double y, Action run) => _targets.Add((new Rect(535, y - 22, 44, 44), run, true));
 
@@ -139,14 +133,14 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         if (swatch is not null) p.Box(22, y - 9, 20, 20, 5, swatch);
         double x = swatch is null ? 20 : 56, room = ValueRight - 16 - x;
-        double w = p.Text(label, x, y, Theme.Row, Theme.Label, maxWidth: 412 - x);
-        p.Text(value, ValueRight, y, Theme.RowValue, Theme.White, Align.Right, maxWidth: room - w);
+        double w = p.Text(label, x, y, Theme.Text, Theme.Label, maxWidth: 412 - x);
+        p.Text(value, ValueRight, y, Theme.Text, Theme.White, Align.Right, maxWidth: room - w);
     }
 
     static void Info(Px p, double x, double y, string value, string label)
     {
-        p.Text(value, x, y, Theme.InfoTitle, Theme.InfoValue);
-        p.Text(label, x, y + 24, Theme.InfoSub, Theme.Sub);
+        p.Text(value, x, y, Theme.Strong, Theme.White);
+        p.Text(label, x, y + 30, Theme.Caption, Theme.Sub);
     }
 
     static Brush AreaFill(double top, double bottom) =>
@@ -164,29 +158,29 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         double maxUp = Math.Max(1, up.DefaultIfEmpty().Max()), maxDown = Math.Max(1, down.DefaultIfEmpty().Max());
         p.Chart(up, Left, Right, zero, reach, maxUp, Theme.Gradient(zero - reach, zero, Theme.Hex("#E6EB4C46"), Theme.Hex("#8CEB4C46")), RedLine);
         p.Chart(down, Left, Right, zero, -reach, maxDown, Theme.Gradient(zero, zero + reach, Theme.Hex("#B03F8FF7"), Theme.Hex("#FF3F8FF7")), BlueLine);
-        p.Text(Format.Rate(up.DefaultIfEmpty().Max()), 20, 415, Theme.ChartLabel, Theme.White);
-        p.Text(Format.Rate(down.DefaultIfEmpty().Max()), 20, 568, Theme.ChartLabel, Theme.White);
+        p.Text(Format.Rate(up.DefaultIfEmpty().Max()), 20, 415, Theme.Caption, Theme.White);
+        p.Text(Format.Rate(down.DefaultIfEmpty().Max()), 20, 568, Theme.Caption, Theme.White);
     }
 
     /// <summary>One-value process table; returns the height of the panel.</summary>
     static double Processes(Px p, double header, ProcessStat[] top, int rows, Func<double, string> format, double clip = 440)
     {
-        p.Text("Processus", 64, header + 1, Theme.ColumnTitle, Theme.Column);
-        p.Text("Utilisation", ValueRight, header + 1, Theme.ColumnTitle, Theme.Column, Align.Right);
+        p.Text("Processus", 64, header + 1, Theme.Caption, Theme.Sub);
+        p.Text("Utilisation", ValueRight, header + 1, Theme.Caption, Theme.Sub, Align.Right);
         double y = header + 45.5;
         for (int i = 0; i < rows; i++, y += 44)
         {
             if (i >= top.Length) { EmptyRow(p, y, ValueRight); continue; }
             Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, maxWidth: clip - 64);
-            p.Text(format(top[i].Value), ValueRight, y, Theme.RowValue, Theme.White, Align.Right);
+            p.Text(top[i].Name, 64, y, Theme.Text, Theme.Label, maxWidth: clip - 64);
+            p.Text(format(top[i].Value), ValueRight, y, Theme.Text, Theme.White, Align.Right);
         }
         return y - 44 + 38;
     }
 
     static double TransferProcesses(Px p, double header, ProcessStat[] top, int rows)
     {
-        p.Text("Processus", 64, header + 1, Theme.ColumnTitle, Theme.Column);
+        p.Text("Processus", 64, header + 1, Theme.Caption, Theme.Sub);
         p.Box(416, header - 10.5, 24, 24, 6, Theme.Blue);
         p.Box(552, header - 10.5, 24, 24, 6, Theme.Red);
         double y = header + 45.5;
@@ -194,17 +188,17 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         {
             if (i >= top.Length) { EmptyRow(p, y, 435, ValueRight - 1); continue; }
             Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, maxWidth: 310 - 64);
-            p.Text(Format.Rate(top[i].Value), 435, y, Theme.TransferValue, Theme.White, Align.Right);
-            p.Text(Format.Rate(top[i].Value2), ValueRight - 1, y, Theme.TransferValue, Theme.White, Align.Right);
+            p.Text(top[i].Name, 64, y, Theme.Text, Theme.Label, maxWidth: 310 - 64);
+            p.Text(Format.Rate(top[i].Value), 435, y, Theme.Text, Theme.White, Align.Right);
+            p.Text(Format.Rate(top[i].Value2), ValueRight - 1, y, Theme.Text, Theme.White, Align.Right);
         }
         return y - 44 + 38;
     }
 
     static void EmptyRow(Px p, double y, params ReadOnlySpan<double> columns)
     {
-        p.Text("-", 64, y, Theme.Row, Theme.Label);
-        foreach (double x in columns) p.Text("-", x, y, Theme.RowValue, Theme.White, Align.Right);
+        p.Text("-", 64, y, Theme.Text, Theme.Label);
+        foreach (double x in columns) p.Text("-", x, y, Theme.Text, Theme.White, Align.Right);
     }
 
     // ---- panels ----
@@ -212,11 +206,11 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     double Cpu(Px p, CpuStats c)
     {
         p.Ring(132, 220, 100, Theme.Gray, (c.System, Theme.RingRed), (c.User, Theme.RingBlue));
-        p.Text(Format.Percent(c.Total), 132, 220, Theme.Ring, Theme.White, Align.Center);
-        Icons.Pulse(p, 265, 191);
-        Info(p, 298, 181, (c.FrequencyMHz / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " GHz", "Fréquence");
-        Icons.Clock(p, 265, 249);
-        Info(p, 298, 239, Format.Uptime(c.Uptime), "Temps de fonctionnement");
+        p.Text(Format.Percent(c.Total), 132, 220, Theme.Title, Theme.White, Align.Center);
+        Icons.Pulse(p, 265, 184);
+        Info(p, 298, 168, (c.FrequencyMHz / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " GHz", "Fréquence");
+        Icons.Clock(p, 265, 256);
+        Info(p, 298, 240, Format.Uptime(c.Uptime), "Temps de fonctionnement");
 
         Section(p, 369, "Historique d'utilisation");
         Area(p, history.Cpu, 404, 544);
@@ -225,18 +219,18 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Section(p, 677, "Détails");
         double y = 729;
         void Next(Brush? swatch, string label, string value) { Row(p, y, swatch, label, value); y += 44; }
-        Next(Theme.Red, "Système:", Format.Percent(c.System));
-        Next(Theme.Blue, "Utilisateur:", Format.Percent(c.User));
-        Next(Theme.Gray, "Inactif:", Format.Percent(100 - c.Total));
-        if (c.Efficiency is { } e) Next(Theme.Teal, "Cœurs efficaces:", Format.Percent(e.Load));
-        if (c.Performance is { } f) Next(Theme.Purple, "Cœurs performants:", Format.Percent(f.Load));
+        Next(Theme.Red, "Système", Format.Percent(c.System));
+        Next(Theme.Blue, "Utilisateur", Format.Percent(c.User));
+        Next(Theme.Gray, "Inactif", Format.Percent(100 - c.Total));
+        if (c.Efficiency is { } e) Next(Theme.Teal, "Cœurs efficaces", Format.Percent(e.Load));
+        if (c.Performance is { } f) Next(Theme.Purple, "Cœurs performants", Format.Percent(f.Load));
 
         y += 8;
         Section(p, y, "Fréquence");
         y += 52;
-        Next(null, "Tous les cœurs:", $"{c.FrequencyMHz:0} MHz");
-        if (c.Efficiency is { } e2) Next(Theme.Teal, "Cœurs efficaces:", $"{e2.FrequencyMHz:0} MHz");
-        if (c.Performance is { } f2) Next(Theme.Purple, "Cœurs performants:", $"{f2.FrequencyMHz:0} MHz");
+        Next(null, "Tous les cœurs", $"{c.FrequencyMHz:0} MHz");
+        if (c.Efficiency is { } e2) Next(Theme.Teal, "Cœurs efficaces", $"{e2.FrequencyMHz:0} MHz");
+        if (c.Performance is { } f2) Next(Theme.Purple, "Cœurs performants", $"{f2.FrequencyMHz:0} MHz");
 
         y += 8;
         Section(p, y, "Charge moyenne");
@@ -249,8 +243,8 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     static void LoadColumn(Px p, double x, double y, string label, double value)
     {
-        p.Text(label, x, y + 47.5, Theme.LoadLabel, Theme.Sub, Align.Center);
-        p.Text(value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y + 83.5, Theme.LoadValue, Theme.InfoValue, Align.Center);
+        p.Text(label, x, y + 47.5, Theme.Caption, Theme.Sub, Align.Center);
+        p.Text(value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y + 83.5, Theme.Title, Theme.White, Align.Center);
     }
 
     static void CoreBars(Px p, CoreLoad[] cores)
@@ -274,19 +268,19 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         double total = Math.Max(1, r.Used + r.Free);
         double Pct(double v) => 100 * v / total;
         p.Ring(160, 220, 104, Theme.Gray, (Pct(r.App), Theme.RingBlue), (Pct(r.Wired), Theme.RingOrange), (Pct(r.Compressed), Theme.RingPink));
-        p.Text(Format.Percent(r.UsedPercent), 160, 220, Theme.Ring, Theme.White, Align.Center);
-        Icons.Memory(p, 320, 162);
-        Info(p, 354, 152, Format.Size(r.Used, 1024), "Utilisation");
-        Icons.Pulse(p, 321, 220);
-        Info(p, 354, 210, Format.Percent(r.PressurePercent), "Pression mémoire");
-        Icons.Clock(p, 320, 278);
-        Info(p, 354, 268, Format.Size(r.Swap, 1024), "SWAP");
+        p.Text(Format.Percent(r.UsedPercent), 160, 220, Theme.Title, Theme.White, Align.Center);
+        Icons.Memory(p, 320, 149);
+        Info(p, 354, 133, Format.Size(r.Used, 1024), "Utilisation");
+        Icons.Pulse(p, 321, 221);
+        Info(p, 354, 205, Format.Percent(r.PressurePercent), "Pression mémoire");
+        Icons.Clock(p, 320, 293);
+        Info(p, 354, 277, Format.Size(r.Swap, 1024), "SWAP");
 
         Section(p, 369, "Historique d'utilisation");
         Area(p, history.Ram, 402, 580);
 
         Section(p, 609, "Détails");
-        Row(p, 661, null, "Utilisée:", Format.Size(r.Used, 1024));
+        Row(p, 661, null, "Utilisée", Format.Size(r.Used, 1024));
         p.Dc.PushClip(new RectangleGeometry(new Rect(Left, 690, Right - Left, 20), 8, 8));
         p.Box(Left, 690, Right - Left, 20, 0, Theme.BarTrack);
         double x = Left;
@@ -297,11 +291,11 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
             x += w;
         }
         p.Dc.Pop();
-        Row(p, 737, Theme.Blue, "Application:", Format.Size(r.App, 1024));
-        Row(p, 781, Theme.Orange, "Verrouillée:", Format.Size(r.Wired, 1024));
-        Row(p, 825, Theme.Pink, "Compressée:", Format.Size(r.Compressed, 1024));
-        Row(p, 869, Theme.Gray, "Inactive:", Format.Size(r.Free, 1024));
-        Row(p, 913, null, "Pression mémoire:", r.Pressure switch
+        Row(p, 737, Theme.Blue, "Application", Format.Size(r.App, 1024));
+        Row(p, 781, Theme.Orange, "Verrouillée", Format.Size(r.Wired, 1024));
+        Row(p, 825, Theme.Pink, "Compressée", Format.Size(r.Compressed, 1024));
+        Row(p, 869, Theme.Gray, "Inactive", Format.Size(r.Free, 1024));
+        Row(p, 913, null, "Pression mémoire", r.Pressure switch
         {
             MemoryPressure.Critical => "Critique", MemoryPressure.Warning => "Avertissement", _ => "Normale",
         });
@@ -312,26 +306,26 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     double Disk(Px p, DiskStats d)
     {
         p.Ring(160, 220, 104, Theme.Gray, (d.UsedPercent, Theme.RingBlue));
-        p.Text(Format.Percent(d.UsedPercent), 160, 220, Theme.Ring, Theme.White, Align.Center);
-        Icons.Dot(p, 321, 130, filled: false);
-        Info(p, 354, 120, Format.DiskSpace(d.Free), "Inactive");
-        Icons.Dot(p, 321, 188, filled: true);
-        Info(p, 354, 178, Format.DiskSpace(d.Used), "Utilisée");
-        Icons.Arrow(p, 321, 246, up: true, Theme.Sub, 11, 9, 2);
-        Info(p, 354, 236, Format.Rate(d.WriteRate), "Écriture");
-        Icons.Arrow(p, 321, 304, up: false, Theme.Sub, 11, 9, 2);
-        Info(p, 354, 294, Format.Rate(d.ReadRate), "Lecture");
+        p.Text(Format.Percent(d.UsedPercent), 160, 220, Theme.Title, Theme.White, Align.Center);
+        Icons.Dot(p, 321, 121, filled: false);
+        Info(p, 354, 106, Format.DiskSpace(d.Free), "Inactive");
+        Icons.Dot(p, 321, 187, filled: true);
+        Info(p, 354, 172, Format.DiskSpace(d.Used), "Utilisée");
+        Icons.Arrow(p, 321, 253, up: true, Theme.Sub, 11, 9, 2);
+        Info(p, 354, 238, Format.Rate(d.WriteRate), "Écriture");
+        Icons.Arrow(p, 321, 319, up: false, Theme.Sub, 11, 9, 2);
+        Info(p, 354, 304, Format.Rate(d.ReadRate), "Lecture");
 
         Section(p, 369, "Historique d'utilisation");
         TwoWay(p, history.DiskWrite, history.DiskRead);
 
-        Section(p, 609, "Détails", icon: true);
+        Section(p, 609, "Détails");
         Icons.Sliders(p, 556, 610);
         HeadButton(610, actions.StorageSettings);
-        Row(p, 661, null, "Lectures totales:", d.TotalRead is { } tr ? Format.Size(tr) : "–");
-        Row(p, 705, null, "Écritures totales:", d.TotalWritten is { } tw ? Format.Size(tw) : "–");
-        Row(p, 749, null, "Température:", d.TemperatureC is { } t ? $"{t:0}°C" : "–");
-        Row(p, 793, null, "Santé:", d.HealthPercent is { } hp ? Format.Percent(hp) : "–");
+        Row(p, 661, null, "Lectures totales", d.TotalRead is { } tr ? Format.Size(tr) : "–");
+        Row(p, 705, null, "Écritures totales", d.TotalWritten is { } tw ? Format.Size(tw) : "–");
+        Row(p, 749, null, "Température", d.TemperatureC is { } t ? $"{t:0}°C" : "–");
+        Row(p, 793, null, "Santé", d.HealthPercent is { } hp ? Format.Percent(hp) : "–");
         Section(p, 845, "Processus principaux");
         return TransferProcesses(p, 895.5, d.Top, 5);
     }
@@ -340,12 +334,12 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         RateBlock(p, 173, n.UploadRate, "Envoi", up: true, Theme.RingRed, Theme.UploadTile);
         RateBlock(p, 267, n.DownloadRate, "Téléchargement", up: false, Theme.RingBlue, Theme.DownloadTile);
-        Icons.Globe(p, 321, 162);
-        Info(p, 354, 152, n.Online ? "En ligne" : "Hors ligne", "Connexion Internet");
-        Icons.Gauge(p, 321, 220);
-        Info(p, 354, 210, Milliseconds(n.LatencyMs), "Latence");
-        Icons.Pulse(p, 321, 279);
-        Info(p, 354, 268, Milliseconds(n.JitterMs), "Gigue");
+        Icons.Globe(p, 321, 149);
+        Info(p, 354, 133, n.Online ? "En ligne" : "Hors ligne", "Connexion Internet");
+        Icons.Gauge(p, 321, 221);
+        Info(p, 354, 205, Milliseconds(n.LatencyMs), "Latence");
+        Icons.Pulse(p, 321, 293);
+        Info(p, 354, 277, Milliseconds(n.JitterMs), "Gigue");
 
         Section(p, 369, "Historique d'utilisation");
         TwoWay(p, history.Upload, history.Download);
@@ -359,34 +353,34 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
             p.Box(16 + i % 30 * 18.8, 642 + i / 30 * 20, 15, 16, 2, brush);
         }
 
-        Section(p, 729, "Détails", icon: true);
+        Section(p, 729, "Détails");
         Icons.Refresh(p, 556, 729);
         HeadButton(729, actions.ResetTotals);
-        Row(p, 781, Theme.Red, "Total des envois:", Format.Size(n.TotalUpload));
-        Row(p, 825, Theme.Blue, "Total des téléchargements:", Format.Size(n.TotalDownload));
+        Row(p, 781, Theme.Red, "Total des envois", Format.Size(n.TotalUpload));
+        Row(p, 825, Theme.Blue, "Total des téléchargements", Format.Size(n.TotalDownload));
 
-        Section(p, 877, "Interface", icon: true);
+        Section(p, 877, "Interface");
         Icons.Sliders(p, 556, 878);
         HeadButton(878, actions.NetworkSettings);
-        if (n.NetworkName is { } name) Row(p, 929, null, "Réseau:", name);
+        if (n.NetworkName is { } name) Row(p, 929, null, "Réseau", name);
         else
         {
-            p.Text("Réseau:", 20, 929, Theme.Row, Theme.Label);
-            Button(p, new Rect(178, 910, 398, 40), "Autoriser l'accès aux détails Wi-Fi", actions.WifiPermission);
+            p.Text("Réseau", 20, 929, Theme.Text, Theme.Label);
+            Button(p, new Rect(178, 910, 398, 40), "Autoriser les détails Wi-Fi", actions.WifiPermission);
         }
-        Row(p, 973, null, "Interface:", n.InterfaceName);
-        Row(p, 1017, null, "Statut:", n.InterfaceUp ? "Activée" : "Désactivée");
-        Row(p, 1061, null, "Adresse physique:", n.MacAddress);
+        Row(p, 973, null, "Interface", n.InterfaceName);
+        Row(p, 1017, null, "Statut", n.InterfaceUp ? "Activée" : "Désactivée");
+        Row(p, 1061, null, "Adresse physique", n.MacAddress);
 
-        Section(p, 1113, "Adresse", icon: true);
+        Section(p, 1113, "Adresse");
         Icons.Refresh(p, 556, 1113);
         HeadButton(1113, actions.RefreshIp);
-        Row(p, 1165, null, "IP locale:", n.LocalIp);
+        Row(p, 1165, null, "IP locale", n.LocalIp);
         double y = PublicIp(p, 1209, n.PublicIp ?? "–", n.CountryCode);
 
         Section(p, y + 51, "Processus principaux");
         if (n.ProcessRatesAvailable) return TransferProcesses(p, y + 101.5, n.Top, 8);
-        Button(p, new Rect(Left, y + 82, Right - Left, 40), "Autoriser le détail par processus (administrateur)", actions.Elevate);
+        Button(p, new Rect(Left, y + 82, Right - Left, 40), "Afficher le détail (administrateur)", actions.Elevate);
         return y + 122 + 28;
     }
 
@@ -398,28 +392,28 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         p.Box(32, cy - 28, 56, 56, 10, tile);
         Icons.Arrow(p, 60, cy, up, brush, 12, 10, 3);
         var parts = Format.Rate(rate).Split(' ');
-        double w = p.Text(parts[0], 106, cy - 14, Theme.Rate, brush);
-        p.Text(parts[1], 106 + w + 10, cy - 9, Theme.RateUnit, brush);
-        p.Text(label, 104, cy + 25, Theme.RateLabel, Theme.Sub);
+        double w = p.Text(parts[0], 106, cy - 14, Theme.Title, brush);
+        p.Text(parts[1], 106 + w + 10, cy - 9, Theme.Strong, brush);
+        p.Text(label, 106, cy + 25, Theme.Caption, Theme.Sub);
     }
 
     void Button(Px p, Rect r, string label, Action run)
     {
         p.Box(r.X, r.Y, r.Width, r.Height, 10, Theme.Button);
-        p.Text(label, r.X + r.Width / 2, r.Y + r.Height / 2 + 0.5, Theme.ButtonLabel, Theme.ButtonText, Align.Center);
+        p.Text(label, r.X + r.Width / 2, r.Y + r.Height / 2 + 0.5, Theme.Text, Theme.White, Align.Center);
         _targets.Add((r, run, true));
     }
 
-    /// <summary>Long IPv6 addresses wrap after the sixth group, as in the original. Returns the y of the last line.</summary>
+    /// <summary>Long IPv6 addresses wrap after the fourth group. Returns the y of the last line.</summary>
     static double PublicIp(Px p, double y, string ip, string? country)
     {
-        p.Text("IP publique:", 20, y, Theme.Row, Theme.Label);
+        p.Text("IP publique", 20, y, Theme.Text, Theme.Label);
         string last = ip;
         if (ip.Length > 26)
         {
             var groups = ip.Split(':');
-            int keep = Math.Min(6, groups.Length - 1);
-            p.Text(string.Join(':', groups.Take(keep)) + ":", ValueRight, y, Theme.RowValue, Theme.White, Align.Right);
+            int keep = Math.Min(4, groups.Length - 1);
+            p.Text(string.Join(':', groups.Take(keep)) + ":", ValueRight, y, Theme.Text, Theme.White, Align.Right);
             last = string.Join(':', groups.Skip(keep));
             y += 33;
         }
@@ -433,20 +427,20 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
             right = 527;
         }
         else if (country is not null) last += " " + country;
-        p.Text(last, right, y, Theme.RowValue, Theme.White, Align.Right);
+        p.Text(last, right, y, Theme.Text, Theme.White, Align.Right);
         return y;
     }
 
     double Gpu(Px p, GpuStats g)
     {
         p.Ring(160, 220, 104, Theme.Gray, (g.Load, Theme.RingBlue));
-        p.Text(Format.Percent(g.Load), 160, 220, Theme.Ring, Theme.White, Align.Center);
-        Icons.Chip(p, 321, 162);
-        Info(p, 354, 152, Format.Percent(g.VideoDecodeLoad), "Décodage vidéo");
-        Icons.Memory(p, 320, 220);
-        Info(p, 354, 210, Format.Size(g.MemoryUsed, 1024), "Mémoire utilisée");
-        Icons.Pulse(p, 321, 279);
-        Info(p, 354, 268, $"{g.Fps:0}", "FPS");
+        p.Text(Format.Percent(g.Load), 160, 220, Theme.Title, Theme.White, Align.Center);
+        Icons.Chip(p, 321, 149);
+        Info(p, 354, 133, Format.Percent(g.VideoDecodeLoad), "Décodage vidéo");
+        Icons.Memory(p, 320, 221);
+        Info(p, 354, 205, Format.Size(g.MemoryUsed, 1024), "Mémoire utilisée");
+        Icons.Pulse(p, 321, 293);
+        Info(p, 354, 277, $"{g.Fps:0}", "FPS");
 
         Section(p, 369, "Historique d'utilisation");
         Area(p, history.Gpu, 404, 584);

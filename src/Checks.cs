@@ -66,7 +66,36 @@ static class Checks
             view.Update(Sample);
             Save(view, folder, kind.ToString(), null);
         }
+        TempFonts(folder);
         return 0;
+    }
+
+    static void TempFonts(string folder)
+    {
+        var v = new DrawingVisual();
+        using (var dc = v.RenderOpen())
+        {
+            dc.DrawRectangle(Theme.Background, null, new Rect(0, 0, 760, 300));
+            double y = 6;
+            foreach (var f in new[] { "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI Variable Small", "Segoe UI Variable Display", "Segoe UI" })
+            {
+                foreach (var (mode, x) in new[] { (TextFormattingMode.Ideal, 8.0), (TextFormattingMode.Display, 384.0) })
+                {
+                    double cx = x;
+                    foreach (var w in new[] { FontWeights.Normal, FontWeights.SemiBold })
+                    {
+                        var t = new FormattedText("Système 89.8% claude", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily(f), FontStyles.Normal, w, FontStretches.Normal), 14, Theme.White, null, mode, 1);
+                        dc.DrawText(t, new Point(cx, y)); cx += 170;
+                    }
+                }
+                y += 26;
+            }
+        }
+        var bmp = new RenderTargetBitmap(760, 140, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(v);
+        using var stream = File.Create(Path.Combine(folder, "TempFonts.png"));
+        new PngBitmapEncoder { Frames = { BitmapFrame.Create(bmp) } }.Save(stream);
+        File.WriteAllLines(Path.Combine(folder, "fonts.txt"), Fonts.SystemFontFamilies.Select(f => f.Source).Where(n => n.StartsWith("Segoe")));
     }
 
     /// <summary>Two pictures: as on a screen at 200 %, and as on a screen at 100 %.</summary>

@@ -82,10 +82,8 @@ $folder = "$env:LOCALAPPDATA\Mes apps\TaskbarStats"
 
 Open "$PWD\dist\TaskbarStats.msi"
 Control 'Installer' | Out-Null
-$edit = Find (Setup) 'Descendants' $ui::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit)
 Shot 'choose'
-$edit.SetFocus()
-[System.Windows.Forms.SendKeys]::SendWait("^a$folder")
+[System.Windows.Forms.SendKeys]::SendWait("%n^a$folder") # Alt+N goes to the folder
 Start-Sleep 1
 Press 'Installer'
 Start-Sleep -Milliseconds 1200

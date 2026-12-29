@@ -3,13 +3,13 @@ using System.Windows.Media;
 
 namespace TaskbarStats.UI;
 
-/// <summary>Colours read from the reference screenshots, and text styles fitted to them.</summary>
+/// <summary>Colours read from the reference screenshots, and text styles.</summary>
 public static class Theme
 {
     public static readonly Brush
         Background = Px.Brush("#343536"), Border = Px.Brush("#4B4C4C"),
         White = Px.Brush("#FFFFFF"), InfoValue = Px.Brush("#E0E0E0"), Label = Px.Brush("#D7D7D7"),
-        Sub = Px.Brush("#A3A4A4"), Column = Px.Brush("#8E8F8F"), Section = Px.Brush("#7E7F7F"),
+        Sub = Px.Brush("#A3A4A4"), Column = Px.Brush("#A3A4A4"), Section = Px.Brush("#A3A4A4"),
         Icon = Px.Brush("#ABAAAB"), Rule = Px.Brush("#4B4C4D"), FaintRule = Px.Brush("#303131"),
         Red = Px.Brush("#EB4C46"), Blue = Px.Brush("#3B86F7"), Orange = Px.Brush("#F09343"), Pink = Px.Brush("#EB445A"),
         Gray = Px.Brush("#6F7070"), Teal = Px.Brush("#58C0CD"), Purple = Px.Brush("#5F55EC"), Green = Px.Brush("#68CE67"),
@@ -19,26 +19,25 @@ public static class Theme
         TaskbarRed = Px.Brush("#EC5D4E"), TaskbarBlue = Px.Brush("#428CF7");
 
     public static readonly TextStyle
-        Title = new(32, FontWeights.Medium, 0.936),
-        Ring = new(38, FontWeights.SemiBold, 0.93),
-        InfoTitle = new(25.2, FontWeights.Bold, 0.95),
-        InfoSub = new(17, FontWeights.Medium, 0.97),
-        SectionTitle = new(22.6, FontWeights.Medium, 0.974),
-        Row = new(25.2, FontWeights.Medium, 0.935),
-        RowValue = new(26.5, FontWeights.Bold, 0.96),
-        ColumnTitle = new(22, FontWeights.SemiBold, 1.01),
-        SmallValue = new(21.8, FontWeights.Bold, 0.98),
-        TransferValue = new(21.4, FontWeights.SemiBold, 0.93),
-        ChartLabel = new(18.2, FontWeights.Normal, 0.97),
-        LoadLabel = new(19.8, FontWeights.Medium, 1.015),
-        LoadValue = new(32, FontWeights.Bold, 1.02),
-        Rate = new(42, FontWeights.Bold, 1.03),
-        RateUnit = new(25.2, FontWeights.SemiBold, 0.93),
-        RateLabel = new(22.6, FontWeights.Medium, 0.95),
-        ButtonLabel = new(23.3, FontWeights.Medium, 0.935),
-        TaskbarLabel = new(14, FontWeights.Normal, 1.045),
-        TaskbarValue = new(24, FontWeights.Medium),
-        TaskbarRate = new(18.2, FontWeights.Medium, 0.983);
+        Title = new(16, FontWeights.SemiBold),
+        Ring = new(19, FontWeights.SemiBold),
+        InfoTitle = new(13, FontWeights.SemiBold),
+        InfoSub = new(11, FontWeights.Normal),
+        SectionTitle = new(12, FontWeights.Normal),
+        Row = new(13, FontWeights.Normal),
+        RowValue = new(13, FontWeights.SemiBold),
+        ColumnTitle = new(12, FontWeights.Normal),
+        TransferValue = new(12, FontWeights.SemiBold),
+        ChartLabel = new(11, FontWeights.Normal),
+        LoadLabel = new(12, FontWeights.Normal),
+        LoadValue = new(16, FontWeights.SemiBold),
+        Rate = new(21, FontWeights.SemiBold),
+        RateUnit = new(13, FontWeights.SemiBold),
+        RateLabel = new(12, FontWeights.Normal),
+        ButtonLabel = new(12, FontWeights.Normal),
+        TaskbarLabel = new(10, FontWeights.Normal),
+        TaskbarValue = new(14, FontWeights.SemiBold),
+        TaskbarRate = new(11, FontWeights.Normal);
 
     /// <summary>Vertical gradient in absolute coordinates.</summary>
     public static Brush Gradient(double y0, double y1, Color c0, Color c1)

@@ -64,15 +64,15 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     protected override void OnRender(DrawingContext dc)
     {
         if (_data is null) return;
-        double h = ActualHeight * 2;
+        double h = ActualHeight * 2, dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         _scroll = Math.Clamp(_scroll, 0, MaxScroll);
         _targets.Clear();
         dc.PushTransform(new ScaleTransform(0.5, 0.5));
         dc.DrawRoundedRectangle(Theme.Background, Px.Pen(Theme.Border, 2), new Rect(1, 1, PanelWidth - 2, h - 2), 33, 33);
-        Header(new Px(dc));
+        Header(new Px(dc, dpi));
         dc.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, PanelWidth, Math.Max(0, h - HeaderHeight - BottomMargin))));
-        dc.PushTransform(new TranslateTransform(0, -_scroll));
-        Draw(new Px(dc), _data);
+        dc.PushTransform(new TranslateTransform(0, -Math.Round(_scroll / 2 * dpi) / dpi * 2));
+        Draw(new Px(dc, dpi), _data);
         dc.Pop();
         dc.Pop();
         dc.Pop();
@@ -96,7 +96,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         Icons.Bars(p, 37, 42);
         p.Text(Title, Middle, 41, Theme.Title, Theme.White, Align.Center);
-        Icons.Command(p, 554, 41);
+        Icons.Settings(p, 554, 41);
         _targets.Add((new Rect(10, 14, 54, 54), actions.TaskManager, false));
         _targets.Add((new Rect(527, 14, 54, 54), actions.Menu, false));
     }
@@ -108,7 +108,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         if (p is null)
         {
             var dc = new DrawingVisual().RenderOpen();
-            double height = Draw(new Px(dc), d);
+            double height = Draw(new Px(dc, 1), d);
             dc.Close();
             _targets.Clear();
             return height;
@@ -135,19 +135,18 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     void HeadButton(double y, Action run) => _targets.Add((new Rect(535, y - 22, 44, 44), run, true));
 
-    static void Row(Px p, double y, Brush? swatch, string label, string value, bool small = false)
+    static void Row(Px p, double y, Brush? swatch, string label, string value)
     {
         if (swatch is not null) p.Box(22, y - 9, 20, 20, 5, swatch);
         double x = swatch is null ? 20 : 56, room = ValueRight - 16 - x;
-        double w = p.Text(label, x, y, Theme.Row, Theme.Label, clipRight: 412);
-        p.Text(value, ValueRight, small ? y - 1 : y + 1.5, small ? Theme.SmallValue : Theme.RowValue, Theme.White, Align.Right,
-            maxWidth: room - Math.Min(w, 412 - x));
+        double w = p.Text(label, x, y, Theme.Row, Theme.Label, maxWidth: 412 - x);
+        p.Text(value, ValueRight, y, Theme.RowValue, Theme.White, Align.Right, maxWidth: room - w);
     }
 
     static void Info(Px p, double x, double y, string value, string label)
     {
         p.Text(value, x, y, Theme.InfoTitle, Theme.InfoValue);
-        p.Text(label, x, y + 25, Theme.InfoSub, Theme.Sub);
+        p.Text(label, x, y + 26, Theme.InfoSub, Theme.Sub);
     }
 
     static Brush AreaFill(double top, double bottom) =>
@@ -173,14 +172,14 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     static double Processes(Px p, double header, ProcessStat[] top, int rows, Func<double, string> format, double clip = 440)
     {
         p.Text("Processus", 64, header + 1, Theme.ColumnTitle, Theme.Column);
-        p.Text("Utilisation", ValueRight, header + 2.5, Theme.ColumnTitle, Theme.Column, Align.Right);
+        p.Text("Utilisation", ValueRight, header + 1, Theme.ColumnTitle, Theme.Column, Align.Right);
         double y = header + 45.5;
         for (int i = 0; i < rows; i++, y += 44)
         {
             if (i >= top.Length) { EmptyRow(p, y, ValueRight); continue; }
             Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, clipRight: clip);
-            p.Text(format(top[i].Value), ValueRight, y + 1.5, Theme.RowValue, Theme.White, Align.Right);
+            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, maxWidth: clip - 64);
+            p.Text(format(top[i].Value), ValueRight, y, Theme.RowValue, Theme.White, Align.Right);
         }
         return y - 44 + 38;
     }
@@ -195,9 +194,9 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         {
             if (i >= top.Length) { EmptyRow(p, y, 435, ValueRight - 1); continue; }
             Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, clipRight: 330);
-            p.Text(Format.Rate(top[i].Value), 435, y + 1.5, Theme.TransferValue, Theme.White, Align.Right);
-            p.Text(Format.Rate(top[i].Value2), ValueRight - 1, y + 1.5, Theme.TransferValue, Theme.White, Align.Right);
+            p.Text(top[i].Name, 64, y, Theme.Row, Theme.Label, maxWidth: 310 - 64);
+            p.Text(Format.Rate(top[i].Value), 435, y, Theme.TransferValue, Theme.White, Align.Right);
+            p.Text(Format.Rate(top[i].Value2), ValueRight - 1, y, Theme.TransferValue, Theme.White, Align.Right);
         }
         return y - 44 + 38;
     }
@@ -205,7 +204,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     static void EmptyRow(Px p, double y, params ReadOnlySpan<double> columns)
     {
         p.Text("-", 64, y, Theme.Row, Theme.Label);
-        foreach (double x in columns) p.Text("-", x, y, Theme.SmallValue, Theme.White, Align.Right);
+        foreach (double x in columns) p.Text("-", x, y, Theme.RowValue, Theme.White, Align.Right);
     }
 
     // ---- panels ----
@@ -332,10 +331,10 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Section(p, 609, "Détails", icon: true);
         Icons.Sliders(p, 556, 610);
         HeadButton(610, actions.StorageSettings);
-        Row(p, 661, null, "Lectures totales:", d.TotalRead is { } tr ? Format.Size(tr) : "–", small: true);
-        Row(p, 705, null, "Écritures totales:", d.TotalWritten is { } tw ? Format.Size(tw) : "–", small: true);
-        Row(p, 749, null, "Température:", d.TemperatureC is { } t ? $"{t:0}°C" : "–", small: true);
-        Row(p, 793, null, "Santé:", d.HealthPercent is { } hp ? Format.Percent(hp) : "–", small: true);
+        Row(p, 661, null, "Lectures totales:", d.TotalRead is { } tr ? Format.Size(tr) : "–");
+        Row(p, 705, null, "Écritures totales:", d.TotalWritten is { } tw ? Format.Size(tw) : "–");
+        Row(p, 749, null, "Température:", d.TemperatureC is { } t ? $"{t:0}°C" : "–");
+        Row(p, 793, null, "Santé:", d.HealthPercent is { } hp ? Format.Percent(hp) : "–");
         Section(p, 845, "Processus principaux");
         return TransferProcesses(p, 895.5, d.Top, 5);
     }
@@ -403,7 +402,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Icons.Arrow(p, 60, cy, up, brush, 12, 10, 3);
         var parts = Format.Rate(rate).Split(' ');
         double w = p.Text(parts[0], 106, cy - 14, Theme.Rate, brush);
-        p.Text(parts[1], 106 + w + 16, cy - 7.5, Theme.RateUnit, brush);
+        p.Text(parts[1], 106 + w + 10, cy - 9, Theme.RateUnit, brush);
         p.Text(label, 104, cy + 25, Theme.RateLabel, Theme.Sub);
     }
 
@@ -423,7 +422,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         {
             var groups = ip.Split(':');
             int keep = Math.Min(6, groups.Length - 1);
-            p.Text(string.Join(':', groups.Take(keep)) + ":", ValueRight, y + 1.5, Theme.RowValue, Theme.White, Align.Right);
+            p.Text(string.Join(':', groups.Take(keep)) + ":", ValueRight, y, Theme.RowValue, Theme.White, Align.Right);
             last = string.Join(':', groups.Skip(keep));
             y += 33;
         }
@@ -437,7 +436,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
             right = 527;
         }
         else if (country is not null) last += " " + country;
-        p.Text(last, right, y + 1.5, Theme.RowValue, Theme.White, Align.Right);
+        p.Text(last, right, y, Theme.RowValue, Theme.White, Align.Right);
         return y;
     }
 

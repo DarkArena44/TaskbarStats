@@ -20,9 +20,7 @@ public static class Icons
         p.Box(cx + 7, cy - 12, 9, 24, 2.5, Theme.Icon);
     }
 
-    public static void Command(Px p, double cx, double cy) => p.Path(Px.Pen(Theme.Icon, 2.4),
-        "M-5.5,-5.5 H5.5 V5.5 H-5.5 Z M-5.5,-5.5 H-9.7 A4.6,4.6 0 1 1 -5.5,-9.7 Z M5.5,-5.5 V-9.7 A4.6,4.6 0 1 1 9.7,-5.5 Z " +
-        "M5.5,5.5 H9.7 A4.6,4.6 0 1 1 5.5,9.7 Z M-5.5,5.5 V9.7 A4.6,4.6 0 1 1 -9.7,5.5 Z", cx, cy);
+    public static void Settings(Px p, double cx, double cy) => p.Symbol("\uE713", cx, cy, 16, Theme.Icon);
 
     public static void Pulse(Px p, double cx, double cy) =>
         p.Path(Thin, "M-12,1 H-6 L-3,-12 L1,12 L5,-6 L7,1 H12", cx, cy);
@@ -117,11 +115,7 @@ public static class Icons
             p.Dc.DrawImage(image, new Rect(x, cy - 10, 20, 20));
             return;
         }
-        // Same idea as the macOS generic "exec" icon.
-        p.Box(x, cy - 10, 20, 20, 5, Px.Brush("#474949"));
-        p.Box(x + 0.7, cy - 9.3, 18.6, 18.6, 4.5, Px.Brush("#1B1D1C"));
-        var green = Px.Brush("#4F9850");
-        for (int i = 0; i < 4; i++) p.Box(x + 4 + i * 3, cy - 6, 2, 2, 0, green);
+        p.Symbol("\uECAA", x + 10, cy, 11, Theme.Icon); // the Windows picture of an app without icon
     }
 
     static ImageSource? Load(string path)

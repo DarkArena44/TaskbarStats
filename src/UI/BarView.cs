@@ -8,10 +8,10 @@ namespace TaskbarStats.UI;
 /// <summary>The strip shown in the taskbar. Coordinates are pixels of the 2x screenshot.</summary>
 public sealed class BarView : FrameworkElement
 {
-    public const double BarWidth = 524, BarHeight = 60;
+    public const double BarWidth = 540, BarHeight = 60;
 
     static readonly (PanelKind Kind, double Left, double Right)[] Zones =
-        [(PanelKind.Cpu, 16, 103), (PanelKind.Ram, 103, 197), (PanelKind.Disk, 197, 292), (PanelKind.Net, 292, 440), (PanelKind.Gpu, 440, 516)];
+        [(PanelKind.Cpu, 16, 103), (PanelKind.Ram, 103, 197), (PanelKind.Disk, 197, 292), (PanelKind.Net, 292, 455), (PanelKind.Gpu, 455, 532)];
 
     Snapshot? _data;
     Brush _text = Theme.White;
@@ -50,22 +50,22 @@ public sealed class BarView : FrameworkElement
         dc.DrawRectangle(Px.Brush("#01000000"), null, new Rect(0, 0, BarWidth, BarHeight));
         if (_data is { } d)
         {
-            var p = new Px(dc);
+            var p = new Px(dc, VisualTreeHelper.GetDpi(this).PixelsPerDip);
             Item(p, 32, "CPU", d.Cpu.Total);
             Item(p, 126, "RAM", d.Ram.UsedPercent);
             Item(p, 220, "SSD", d.Disk.UsedPercent);
-            dc.DrawEllipse(Theme.TaskbarRed, null, new Point(320, 21), 6, 6);
-            dc.DrawEllipse(Theme.TaskbarBlue, null, new Point(320, 39.5), 6, 6);
-            p.Text(Format.Rate(d.Net.UploadRate), 423, 21.5, Theme.TaskbarRate, _text, Align.Right);
-            p.Text(Format.Rate(d.Net.DownloadRate), 423, 39.5, Theme.TaskbarRate, _text, Align.Right);
-            Item(p, 456, "GPU", d.Gpu.Load);
+            dc.DrawEllipse(Theme.TaskbarRed, null, new Point(318, 18), 6, 6);
+            dc.DrawEllipse(Theme.TaskbarBlue, null, new Point(318, 42), 6, 6);
+            p.Text(Format.Rate(d.Net.UploadRate), 438, 18, Theme.TaskbarRate, _text, Align.Right);
+            p.Text(Format.Rate(d.Net.DownloadRate), 438, 42, Theme.TaskbarRate, _text, Align.Right);
+            Item(p, 470, "GPU", d.Gpu.Load);
         }
         dc.Pop();
     }
 
     void Item(Px p, double x, string label, double value)
     {
-        p.Text(label, x, 18.8, Theme.TaskbarLabel, _text);
-        p.Text(Format.Percent(value), x, 37, Theme.TaskbarValue, _text);
+        p.Text(label, x, 16, Theme.TaskbarLabel, _text);
+        p.Text(Format.Percent(value), x, 41, Theme.TaskbarValue, _text);
     }
 }

@@ -4,19 +4,20 @@ using System.Windows.Media;
 
 namespace TaskbarStats.UI;
 
-/// <summary>A text style. Sizes are in pixels of the 2x reference screenshots.</summary>
-public sealed record TextStyle(double Size, FontWeight Weight, double ScaleX = 1);
+/// <summary>A text style. The size is in WPF units, so 12 is 12 pixels on a screen at 100 %.</summary>
+public sealed record TextStyle(double Size, FontWeight Weight);
 
 public enum Align { Left, Center, Right }
 
 /// <summary>
 /// Drawing helpers. All coordinates are pixels of the 2x reference screenshots,
 /// so numbers in the panels can be compared directly with the pictures.
+/// "pixelsPerDip" is the scale of the screen: text is placed on its whole pixels, or it looks blurred.
 /// </summary>
-public sealed class Px(DrawingContext dc)
+public sealed class Px(DrawingContext dc, double pixelsPerDip)
 {
-    static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "./fonts/#Inter, Segoe UI Variable, Segoe UI");
-    const double HalfCapHeight = 0.727 / 2;
+    static readonly FontFamily Font = new("Segoe UI"), Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    const double HalfCapHeight = 0.7 / 2;
 
     public DrawingContext Dc => dc;
 
@@ -35,25 +36,41 @@ public sealed class Px(DrawingContext dc)
         return p;
     }
 
-    /// <summary>Draws text whose capitals are centred on cy. Too long: cut at clipRight, or shortened with "…" to maxWidth. Returns its width.</summary>
-    public double Text(string s, double x, double cy, TextStyle st, Brush brush, Align align = Align.Left, double clipRight = 0, double maxWidth = 0)
+    double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
+
+    FormattedText Format(string s, FontFamily font, FontWeight weight, double size, Brush brush) =>
+        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, weight, FontStretches.Normal),
+            size, brush, null, TextFormattingMode.Display, pixelsPerDip);
+
+    /// <summary>Text is drawn at its real size: the 0.5 scale of the views would disable the hinting that keeps it sharp.</summary>
+    void DrawAtRealSize(FormattedText ft, double left, double top)
     {
-        var ft = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface(Font, FontStyles.Normal, st.Weight, FontStretches.Normal), st.Size, brush, null, TextFormattingMode.Ideal, 2);
+        dc.PushTransform(new ScaleTransform(2, 2));
+        dc.DrawText(ft, new Point(Snap(left), Snap(top)));
+        dc.Pop();
+    }
+
+    /// <summary>Draws text whose capitals are centred on cy, shortened with "…" to maxWidth. Returns its width.</summary>
+    public double Text(string s, double x, double cy, TextStyle st, Brush brush, Align align = Align.Left, double maxWidth = 0)
+    {
+        var ft = Format(s, Font, st.Weight, st.Size, brush);
         if (maxWidth > 0)
         {
-            ft.MaxTextWidth = maxWidth / st.ScaleX;
+            ft.MaxTextWidth = maxWidth / 2;
             ft.MaxLineCount = 1;
             ft.Trimming = TextTrimming.CharacterEllipsis;
         }
-        double w = ft.WidthIncludingTrailingWhitespace * st.ScaleX;
-        double left = align switch { Align.Center => x - w / 2, Align.Right => x - w, _ => x };
-        if (clipRight > 0) dc.PushClip(new RectangleGeometry(new Rect(left - 4, cy - st.Size, Math.Max(0, clipRight - left + 4), st.Size * 2)));
-        dc.PushTransform(new MatrixTransform(st.ScaleX, 0, 0, 1, left, cy + HalfCapHeight * st.Size - ft.Baseline));
-        dc.DrawText(ft, new Point());
-        dc.Pop();
-        if (clipRight > 0) dc.Pop();
-        return w;
+        double w = ft.WidthIncludingTrailingWhitespace;
+        double left = x / 2 - align switch { Align.Center => w / 2, Align.Right => w, _ => 0 };
+        DrawAtRealSize(ft, left, Snap(cy / 2 + HalfCapHeight * st.Size) - ft.Baseline);
+        return w * 2;
+    }
+
+    /// <summary>One of the symbols that come with Windows, centred.</summary>
+    public void Symbol(string s, double cx, double cy, double size, Brush brush)
+    {
+        var ft = Format(s, Symbols, FontWeights.Normal, size, brush);
+        DrawAtRealSize(ft, cx / 2 - ft.Width / 2, cy / 2 - ft.Height / 2);
     }
 
     public void Box(double x, double y, double w, double h, double radius, Brush fill) =>

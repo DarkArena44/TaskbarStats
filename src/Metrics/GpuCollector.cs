@@ -82,7 +82,7 @@ internal sealed class GpuCollector
         };
     }
 
-    /// <summary>Refresh rate of the screen, as in the macOS panel. The frame rate of a game would need admin tracing.</summary>
+    /// <summary>Refresh rate of the screen. The frame rate of a game would need admin tracing.</summary>
     private static double ReadFps()
     {
         var info = new byte[292];

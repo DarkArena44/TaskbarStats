@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace TaskbarStats.UI;
 
-/// <summary>Same number formats as the macOS app in French.</summary>
+/// <summary>Number formats, in French.</summary>
 public static class Format
 {
     static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
@@ -41,14 +41,7 @@ public static class Format
     public static string DiskSpace(double bytes) =>
         bytes < 999.95e9 ? (bytes / 1e9).ToString("0.0", Inv) + " GB" : (bytes / 1e12).ToString("0.00", Inv) + " TB";
 
-    /// <summary>The two largest non-zero units, as macOS does.</summary>
-    public static string Uptime(TimeSpan t)
-    {
-        static string Unit(int n, string name) => $"{n} {name}{(n > 1 ? "s" : "")}";
-        var parts = new List<string>();
-        if (t.Days > 0) parts.Add(Unit(t.Days, "jour"));
-        if (t.Hours > 0) parts.Add(Unit(t.Hours, "heure"));
-        if (t.Minutes > 0) parts.Add(Unit(t.Minutes, "minute"));
-        return parts.Count == 0 ? "0 minute" : string.Join(" et ", parts.Take(2));
-    }
+    /// <summary>The two largest units: 12 j 4 h, 4 h 31 min, 31 min.</summary>
+    public static string Uptime(TimeSpan t) =>
+        t.Days > 0 ? $"{t.Days} j {t.Hours} h" : t.Hours > 0 ? $"{t.Hours} h {t.Minutes} min" : $"{t.Minutes} min";
 }

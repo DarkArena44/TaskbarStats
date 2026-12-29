@@ -21,7 +21,6 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.2.8" />
-    <Resource Include="fonts\*.ttf" />
   </ItemGroup>
 
 </Project>

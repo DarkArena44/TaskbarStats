@@ -56,7 +56,7 @@ static class Checks
         Directory.CreateDirectory(folder);
         var bar = new BarView();
         bar.Update(Sample, lightTaskbar: false);
-        Save(bar, Path.Combine(folder, "Bar.png"), Brushes.Black);
+        Save(bar, folder, "Bar", Brushes.Black);
 
         var history = SampleHistory();
         var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
@@ -64,17 +64,26 @@ static class Checks
         {
             var view = new PanelView(kind, history, none);
             view.Update(Sample);
-            Save(view, Path.Combine(folder, kind + ".png"), null);
+            Save(view, folder, kind.ToString(), null);
         }
         return 0;
     }
 
-    static void Save(FrameworkElement view, string file, Brush? background)
+    /// <summary>Two pictures: as on a screen at 200 %, and as on a screen at 100 %.</summary>
+    static void Save(FrameworkElement view, string folder, string name, Brush? background)
     {
+        Save(view, Path.Combine(folder, name + ".png"), 2, background);
+        Save(view, Path.Combine(folder, name + "-100.png"), 1, background);
+    }
+
+    static void Save(FrameworkElement view, string file, double scale, Brush? background)
+    {
+        VisualTreeHelper.SetRootDpi(view, new DpiScale(scale, scale));
+        view.InvalidateVisual();
         view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         view.Arrange(new Rect(view.DesiredSize));
         view.UpdateLayout();
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth * 2), (int)Math.Ceiling(view.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth * scale), (int)Math.Ceiling(view.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         if (background is not null)
         {
             var back = new DrawingVisual();
@@ -91,37 +100,37 @@ static class Checks
 
     static ProcessStat P(string name, double value, double value2 = 0) => new(0, name, null, value, value2);
 
-    /// <summary>The numbers of the reference pictures, with documentation-only network addresses.</summary>
+    /// <summary>Sample numbers, with documentation-only network addresses.</summary>
     static readonly Snapshot Sample = new(
         new CpuStats
         {
             Total = 12, System = 5, User = 7, Uptime = new TimeSpan(12, 0, 48, 0), FrequencyMHz = 1384,
             Cores = [new(23, true), new(23, true), new(17, true), new(9, true), new(16, false), new(7, false), new(4, false), new(0, false)],
             Efficiency = new(17, 1818), Performance = new(7, 949), Load1 = 4.15, Load5 = 2.71, Load15 = 2.01,
-            Top = [P("WindowServer", 53), P("Stats", 5.5), P("screencapture", 4.1), P("Claude Helper (Renderer)", 1.1), P("airportd", 1), P("Opera", 0.9), P("Dock", 0.4), P("Finder", 0.2)],
+            Top = [P("dwm", 53), P("TaskbarStats", 5.5), P("SnippingTool", 4.1), P("claude", 1.1), P("svchost", 1), P("opera", 0.9), P("SearchHost", 0.4), P("explorer", 0.2)],
         },
         new RamStats
         {
             App = 2.02 * Go, Wired = 1.4 * Go, Compressed = 2.64 * Go, Used = 6.06 * Go, Free = 1.94 * Go, Swap = 1.58 * Go,
             PressurePercent = 55, Pressure = MemoryPressure.Warning,
-            Top = [P("Opera Helper (Renderer)", 615 * Mo), P("WindowServer", 524 * Mo), P("Claude Helper (Renderer)", 472 * Mo), P("Opera Helper (Renderer)", 472 * Mo), P("Opera", 348 * Mo), P("Opera Helper (Renderer)", 283 * Mo), P("Opera Helper (Renderer)", 258 * Mo), P("Opera Helper", 257 * Mo)],
+            Top = [P("opera", 615 * Mo), P("dwm", 524 * Mo), P("claude", 472 * Mo), P("opera", 472 * Mo), P("opera", 348 * Mo), P("opera", 283 * Mo), P("opera", 258 * Mo), P("opera", 257 * Mo)],
         },
         new DiskStats
         {
             Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
-            Top = [P("Claude", 82e3), P("Stats", 66e3), P("claude", 49e3)],
+            Top = [P("claude", 82e3), P("TaskbarStats", 66e3), P("claude", 49e3)],
         },
         new NetStats
         {
             UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
-            TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi (en0)", InterfaceUp = true,
+            TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi", InterfaceUp = true,
             MacAddress = "00:00:5e:00:53:01", LocalIp = "192.0.2.10", PublicIp = "2001:db8:1234:5678:9abc:def0:1234:5678", CountryCode = "FR", ProcessRatesAvailable = true,
-            Top = [P("Stats", 0), P("storekitagent", 0), P("Claude Helper", 0), P("claude", 0), P("Opera Helper", 0), P("Siri", 0), P("Dock", 0), P("Finder", 0)],
+            Top = [P("TaskbarStats", 0), P("MsMpEng", 0), P("claude", 0), P("claude", 0), P("opera", 0), P("Discord", 0), P("SearchHost", 0), P("explorer", 0)],
         },
         new GpuStats
         {
             Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, Fps = 60,
-            Top = [P("WindowServer", 27), P("loginwindow", 0), P("Centre de notifications", 0), P("Dock", 0), P("Centre de contrôle", 0), P("Siri", 0), P("Opera Helper", 0), P("WeatherMenu", 0)],
+            Top = [P("dwm", 27), P("System", 0), P("StartMenuExperienceHost", 0), P("SearchHost", 0), P("ShellExperienceHost", 0), P("Discord", 0), P("opera", 0), P("Widgets", 0)],
         });
 
     static Histories SampleHistory()

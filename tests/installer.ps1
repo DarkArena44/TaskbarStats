@@ -66,6 +66,12 @@ public static class Child {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, string s);
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    public static void Click(int parent, int button) {
+        SetForegroundWindow((IntPtr)parent);
+        PostMessageW((IntPtr)button, 0xF5, IntPtr.Zero, IntPtr.Zero);
+    }
     // Replaces the text of the only edit field, as a user who selects all and types.
     public static void Type(int parent, string text) {
         IntPtr edit = IntPtr.Zero; string classes = "";
@@ -93,7 +99,7 @@ function Find($parent, $scope, $property, $value) {
 }
 function Setup { Find $ui::RootElement 'Children' $ui::NameProperty 'Installation de TaskbarStats' }
 function Control($name) { Find (Setup) 'Descendants' $ui::NameProperty $name }
-function Press($name) { (Control $name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Press($name) { [Child]::Click((Setup).Current.NativeWindowHandle, (Control $name).Current.NativeWindowHandle) }
 function Shot($name) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height

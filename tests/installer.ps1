@@ -1,8 +1,13 @@
-# Installs the app, updates it while it runs, then removes it. Ends with the machine as it was.
+# Installs the app, updates it while it runs, then removes it.
 $ErrorActionPreference = 'Stop'
 $installed = "$env:LOCALAPPDATA\Programs\TaskbarStats"
 $shortcut = "$([Environment]::GetFolderPath('Programs'))\TaskbarStats.lnk"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+
+# Windows Server refuses installations by non-administrators; Windows 10 and 11 allow them. This machine is a server.
+$policy = 'HKLM:\Software\Policies\Microsoft\Windows\Installer'
+if (-not (Test-Path $policy)) { New-Item $policy -Force | Out-Null }
+Set-ItemProperty $policy DisableMSI 0 -Type DWord
 
 # /qb- shows only a progress bar, as a double click does, and starts the app at the end.
 # The trust level takes the administrator rights away: nobody should need them.

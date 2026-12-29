@@ -9,8 +9,10 @@ CPU, RAM, disque, réseau et GPU à gauche de la barre des tâches de Windows.
 ## Installer
 
 1. Télécharge [TaskbarStats.msi](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats.msi) (Windows 10 ou 11, 64 bits).
-2. Ouvre-le. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ». L'app s'installe sans droits administrateur et démarre toute seule.
-3. Clic droit sur la barre, puis « Lancer au démarrage de Windows ».
+2. Ouvre-le. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ».
+3. Choisis le dossier, coche ou non le démarrage avec Windows, puis clique sur « Installer ». Aucun droit administrateur n'est demandé.
+
+<img src="docs/Setup.png" width="495" alt="La fenêtre d'installation">
 
 Ensuite, TaskbarStats est dans le menu Démarrer. Pour mettre à jour, ouvre le nouveau `.msi`. Pour désinstaller, va dans Paramètres > Applications.
 
@@ -20,4 +22,4 @@ Les valeurs se mettent à jour chaque seconde. Clique sur l'une d'elles pour ouv
 
 L'app contacte seulement Cloudflare, pour mesurer la latence et trouver ton IP publique.
 
-Licence [MIT](LICENSE). Design repris de [Stats](https://github.com/exelban/stats) pour macOS.
+Licence [MIT](LICENSE). Inspiré de [Stats](https://github.com/exelban/stats) pour macOS.

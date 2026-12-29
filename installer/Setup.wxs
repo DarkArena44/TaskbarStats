@@ -58,8 +58,10 @@
           <Publish Event="EndDialog" Value="Return" Order="3" />
         </Control>
         <Control Id="Remove" Type="PushButton" X="130" Y="135" Width="100" Height="20" Text="&amp;Désinstaller">
-          <Publish Event="Remove" Value="ALL" Order="1" />
-          <Publish Event="EndDialog" Value="Return" Order="2" />
+          <!-- REMOVE itself is only set for the installation, not for these windows. -->
+          <Publish Property="Removing" Value="1" Order="1" />
+          <Publish Event="Remove" Value="ALL" Order="2" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="296" Y="243" Width="64" Height="17" Cancel="yes" Text="Annuler">
           <Publish Event="EndDialog" Value="Exit" />
@@ -78,8 +80,8 @@
         <Control Id="Header" Type="Bitmap" X="0" Y="0" Width="370" Height="80" TabSkip="no" Text="Header" />
         <Control Id="Name" Type="Text" X="86" Y="17" Width="270" Height="26" Transparent="yes" NoPrefix="yes" Text="{\AppName}[ProductName]" />
         <Control Id="Text" Type="Text" X="87" Y="46" Width="270" Height="14" Transparent="yes" NoPrefix="yes" Text="{\AppText}Version [ProductVersion]" />
-        <Control Id="Installing" Type="Text" X="20" Y="104" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}Installation en cours..." ShowCondition="NOT REMOVE" />
-        <Control Id="Removing" Type="Text" X="20" Y="104" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}Désinstallation en cours..." ShowCondition="REMOVE" />
+        <Control Id="Installing" Type="Text" X="20" Y="104" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}Installation en cours..." ShowCondition="NOT (REMOVE OR Removing)" />
+        <Control Id="Removing" Type="Text" X="20" Y="104" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}Désinstallation en cours..." ShowCondition="REMOVE OR Removing" />
         <Control Id="Bar" Type="ProgressBar" X="20" Y="134" Width="330" Height="12" Text="Progression">
           <Subscribe Event="SetProgress" Attribute="Progress" />
         </Control>
@@ -91,16 +93,16 @@
 
       <Dialog Id="SetupDoneDlg" Width="370" Height="270" Title="Installation de [ProductName]">
         <Control Id="Finish" Type="PushButton" X="296" Y="243" Width="64" Height="17" Default="yes" Cancel="yes" Text="&amp;Terminer">
-          <Publish Event="DoAction" Value="StartApp" Order="1" Condition="LAUNCHAPP AND NOT REMOVE" />
+          <Publish Event="DoAction" Value="StartApp" Order="1" Condition="LAUNCHAPP AND NOT (REMOVE OR Removing)" />
           <Publish Event="EndDialog" Value="Return" Order="2" />
         </Control>
         <Control Id="Header" Type="Bitmap" X="0" Y="0" Width="370" Height="80" TabSkip="no" Text="Header" />
         <Control Id="Name" Type="Text" X="86" Y="17" Width="270" Height="26" Transparent="yes" NoPrefix="yes" Text="{\AppName}[ProductName]" />
         <Control Id="Text" Type="Text" X="87" Y="46" Width="270" Height="14" Transparent="yes" NoPrefix="yes" Text="{\AppText}Version [ProductVersion]" />
-        <Control Id="Installed" Type="Text" X="20" Y="98" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}TaskbarStats est installé." ShowCondition="NOT REMOVE" />
-        <Control Id="Where" Type="Text" X="20" Y="122" Width="330" Height="36" NoPrefix="yes" Hidden="yes" Text="Tu le trouveras dans la barre des tâches et dans le menu Démarrer. Clique sur une valeur pour ouvrir son panneau." ShowCondition="NOT REMOVE" />
-        <Control Id="Launch" Type="CheckBox" X="20" Y="172" Width="330" Height="14" Hidden="yes" Property="LAUNCHAPP" CheckBoxValue="1" Text="&amp;Lancer TaskbarStats maintenant" ShowCondition="NOT REMOVE" />
-        <Control Id="Removed" Type="Text" X="20" Y="98" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}TaskbarStats est désinstallé." ShowCondition="REMOVE" />
+        <Control Id="Installed" Type="Text" X="20" Y="98" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}TaskbarStats est installé." ShowCondition="NOT (REMOVE OR Removing)" />
+        <Control Id="Where" Type="Text" X="20" Y="122" Width="330" Height="36" NoPrefix="yes" Hidden="yes" Text="Tu le trouveras dans la barre des tâches et dans le menu Démarrer. Clique sur une valeur pour ouvrir son panneau." ShowCondition="NOT (REMOVE OR Removing)" />
+        <Control Id="Launch" Type="CheckBox" X="20" Y="172" Width="330" Height="14" Hidden="yes" Property="LAUNCHAPP" CheckBoxValue="1" Text="&amp;Lancer TaskbarStats maintenant" ShowCondition="NOT (REMOVE OR Removing)" />
+        <Control Id="Removed" Type="Text" X="20" Y="98" Width="330" Height="20" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}TaskbarStats est désinstallé." ShowCondition="REMOVE OR Removing" />
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
       </Dialog>
 

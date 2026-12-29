@@ -35,3 +35,7 @@ jobs:
           Compress-Archive shots\* shots.zip
           $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots.zip"))
           for ($i = 0; $i -lt $b.Length; $i += 8000) { "B64:" + $b.Substring($i, [Math]::Min(8000, $b.Length - $i)) }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TaskbarStats
+          path: dist/TaskbarStats.msi

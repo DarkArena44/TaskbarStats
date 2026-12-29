@@ -135,7 +135,7 @@ Open "$PWD\update\TaskbarStats.msi"
 Control 'Réparer' | Out-Null
 Shot 'installed'
 Press 'Désinstaller'
-Control 'Terminer' | Out-Null
+Control 'TaskbarStats est désinstallé.' | Out-Null
 Shot 'removed'
 Press 'Terminer'
 Start-Sleep 2

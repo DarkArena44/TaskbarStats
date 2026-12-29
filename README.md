@@ -12,7 +12,7 @@ CPU, RAM, disque, réseau et GPU à gauche de la barre des tâches de Windows.
 2. Ouvre-le. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ».
 3. Choisis le dossier, coche ou non le démarrage avec Windows, puis clique sur « Installer ». Aucun droit administrateur n'est demandé.
 
-<img src="docs/Setup.png" width="495" alt="La fenêtre d'installation">
+<img src="docs/Setup.png" width="492" alt="La fenêtre d'installation">
 
 Ensuite, TaskbarStats est dans le menu Démarrer. Pour mettre à jour, ouvre le nouveau `.msi`. Pour désinstaller, va dans Paramètres > Applications.
 

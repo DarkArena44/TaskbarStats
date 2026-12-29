@@ -42,9 +42,10 @@
       <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
     </Component>
 
-    <!-- Closes a running copy before Windows looks for files in use, or it would ask the user to do it. -->
+    <!-- Closes a running copy before Windows looks for files in use, or it would ask the user to do it.
+         taskkill does not wait for the end of the process: ping gives it two seconds. -->
     <SetProperty Action="SetStopApp" Id="WixQuietExecCmdLine" Before="StopApp" Sequence="execute"
-                 Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM TaskbarStats.exe" />
+                 Value="&quot;[System64Folder]cmd.exe&quot; /c &quot;[System64Folder]taskkill.exe /F /IM TaskbarStats.exe &amp;&amp; [System64Folder]ping.exe -n 3 127.0.0.1&quot;" />
     <CustomAction Id="StopApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
 
     <!-- The value that the « Lancer au démarrage de Windows » menu of the app writes and deletes too. -->

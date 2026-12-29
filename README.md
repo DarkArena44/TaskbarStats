@@ -2,7 +2,7 @@
 
 CPU, RAM, disque, réseau et GPU à gauche de la barre des tâches de Windows.
 
-<img src="docs/Bar.png" width="262" alt="La barre dans la barre des tâches">
+<img src="docs/Bar.png" width="270" alt="La barre dans la barre des tâches">
 
 <img src="docs/Cpu.png" width="160" alt="Panneau Processeur"> <img src="docs/Ram.png" width="160" alt="Panneau RAM"> <img src="docs/Disk.png" width="160" alt="Panneau Disque"> <img src="docs/Net.png" width="160" alt="Panneau Réseau"> <img src="docs/Gpu.png" width="160" alt="Panneau GPU">
 

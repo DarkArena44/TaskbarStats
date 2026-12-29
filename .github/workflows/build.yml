@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, claude/windows-installer]
+    branches: [main]
     tags: ['v*']
   pull_request:
 
@@ -47,13 +47,6 @@ jobs:
       - name: Install, update and remove it
         shell: pwsh
         run: ./tests/installer.ps1
-      - name: TEMP pictures in the log
-        if: always()
-        shell: pwsh
-        run: |
-          Compress-Archive shots\* shots.zip
-          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots.zip"))
-          for ($i = 0; $i -lt $b.Length; $i += 8000) { "B64:" + $b.Substring($i, [Math]::Min(8000, $b.Length - $i)) }
       - uses: actions/upload-artifact@v6
         if: always()
         with:

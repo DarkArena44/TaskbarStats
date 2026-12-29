@@ -56,6 +56,29 @@ Check (-not (Get-ItemProperty $run -ErrorAction SilentlyContinue).TaskbarStats) 
 
 # The same with the windows of the installer, in another folder. Pictures go to shots.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Child {
+    delegate bool Callback(IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Callback c, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, string s);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
+    // Replaces the text of the only edit field, as a user who selects all and types.
+    public static void Type(int parent, string text) {
+        IntPtr edit = IntPtr.Zero; string classes = "";
+        EnumChildWindows((IntPtr)parent, (w, l) => { var s = new StringBuilder(99); GetClassNameW(w, s, 99); classes += s + " ";
+            if (s.ToString().ToLower().Contains("edit")) edit = w; return true; }, IntPtr.Zero);
+        if (edit == IntPtr.Zero) throw new Exception("No edit field among: " + classes);
+        SendMessageW(edit, 0x7, IntPtr.Zero, IntPtr.Zero);
+        SendMessageW(edit, 0xB1, IntPtr.Zero, (IntPtr)(-1));
+        SendMessageW(edit, 0xC2, (IntPtr)1, text);
+        SendMessageW(edit, 0x8, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+'@
 $ui = [System.Windows.Automation.AutomationElement]
 New-Item shots -ItemType Directory -Force | Out-Null
 function Find($parent, $scope, $property, $value) {
@@ -83,10 +106,7 @@ $folder = "$env:LOCALAPPDATA\Mes apps\TaskbarStats"
 Open "$PWD\dist\TaskbarStats.msi"
 Control 'Installer' | Out-Null
 Shot 'choose'
-$edit = (Setup).FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*Edit*' } | Select-Object -First 1
-if (-not $edit) { throw 'No folder field' }
-$edit.SetFocus()
-[System.Windows.Forms.SendKeys]::SendWait("{HOME}+{END}$folder")
+[Child]::Type((Setup).Current.NativeWindowHandle, $folder)
 Start-Sleep 1
 Shot 'folder'
 Press 'Installer'

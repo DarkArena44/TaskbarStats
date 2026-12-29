@@ -1,0 +1,145 @@
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using TaskbarStats.Metrics;
+using TaskbarStats.UI;
+
+namespace TaskbarStats;
+
+/// <summary>Two checks run by the build: real collectors, and pictures of the panels with sample data.</summary>
+static class Checks
+{
+    public static int TestCollectors(string file)
+    {
+        using var sampler = new Sampler();
+        Snapshot s = sampler.Sample();
+        double slowest = 0, written = 0;
+        string scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskbarStats.test");
+        using var disk = new FileStream(scratch, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough | FileOptions.DeleteOnClose);
+        for (int i = 0; i < 8; i++)
+        {
+            disk.Write(new byte[8 << 20]);
+            Thread.Sleep(1000);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            s = sampler.Sample();
+            written = Math.Max(written, s.Disk.WriteRate);
+            slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+        }
+
+        var failures = new List<string>();
+        void Check(bool ok, string what) { if (!ok) failures.Add(what); }
+        Check(s.Cpu.Total is >= 0 and <= 100 && Math.Abs(s.Cpu.Total - s.Cpu.System - s.Cpu.User) < 1, "cpu total = system + user");
+        Check(s.Cpu.Cores.Length == Math.Min(64, Environment.ProcessorCount), "one load per core");
+        Check(s.Cpu.FrequencyMHz is > 200 and < 10000, "cpu frequency");
+        Check(s.Cpu.Top.Length > 0 && s.Cpu.Top.All(p => p.Name.Length > 0), "cpu processes");
+        Check(Math.Abs(s.Ram.App + s.Ram.Wired + s.Ram.Compressed - s.Ram.Used) < 1e6, "ram parts add up");
+        Check(s.Ram.UsedPercent is > 1 and < 100 && s.Ram.Top.Length == 8, "ram");
+        Check(s.Disk.UsedPercent is > 1 and < 100, "disk space");
+        Check(written > 4e6, $"disk write rate {written:0}");
+        Check(s.Net.InterfaceUp && s.Net.LocalIp.Contains('.') && s.Net.MacAddress.Length == 17, "network interface");
+        Check(s.Net.PublicIp is not null, "public ip");
+        Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
+        Check(slowest < 300, $"sampling time {slowest:0} ms");
+
+        // Addresses stay out of public build logs.
+        var shown = s with { Net = s.Net with { PublicIp = s.Net.PublicIp is null ? null : "ok", MacAddress = "ok", LocalIp = "ok" } };
+        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        File.WriteAllText(file, JsonSerializer.Serialize(new { failures, slowest, shown }, options));
+        return failures.Count;
+    }
+
+    public static int RenderPanels(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var bar = new BarView();
+        bar.Update(Sample, lightTaskbar: false);
+        Save(bar, Path.Combine(folder, "Bar.png"), Brushes.Black);
+
+        var history = SampleHistory();
+        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+        foreach (var kind in Enum.GetValues<PanelKind>())
+        {
+            var view = new PanelView(kind, history, none);
+            view.Update(Sample);
+            Save(view, Path.Combine(folder, kind + ".png"), null);
+        }
+        return 0;
+    }
+
+    static void Save(FrameworkElement view, string file, Brush? background)
+    {
+        view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        view.Arrange(new Rect(view.DesiredSize));
+        view.UpdateLayout();
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth * 2), (int)Math.Ceiling(view.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        if (background is not null)
+        {
+            var back = new DrawingVisual();
+            using (var dc = back.RenderOpen()) dc.DrawRectangle(background, null, new Rect(view.RenderSize));
+            bitmap.Render(back);
+        }
+        bitmap.Render(view);
+        using var stream = File.Create(file);
+        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+        png.Save(stream);
+    }
+
+    const double Mo = 1024 * 1024, Go = 1024 * Mo;
+
+    static ProcessStat P(string name, double value, double value2 = 0) => new(0, name, null, value, value2);
+
+    /// <summary>The numbers of the reference pictures, with documentation-only network addresses.</summary>
+    static readonly Snapshot Sample = new(
+        new CpuStats
+        {
+            Total = 12, System = 5, User = 7, Uptime = new TimeSpan(12, 0, 48, 0), FrequencyMHz = 1384,
+            Cores = [new(23, true), new(23, true), new(17, true), new(9, true), new(16, false), new(7, false), new(4, false), new(0, false)],
+            Efficiency = new(17, 1818), Performance = new(7, 949), Load1 = 4.15, Load5 = 2.71, Load15 = 2.01,
+            Top = [P("WindowServer", 53), P("Stats", 5.5), P("screencapture", 4.1), P("Claude Helper (Renderer)", 1.1), P("airportd", 1), P("Opera", 0.9), P("Dock", 0.4), P("Finder", 0.2)],
+        },
+        new RamStats
+        {
+            App = 2.02 * Go, Wired = 1.4 * Go, Compressed = 2.64 * Go, Used = 6.06 * Go, Free = 1.94 * Go, Swap = 1.58 * Go,
+            PressurePercent = 55, Pressure = MemoryPressure.Warning,
+            Top = [P("Opera Helper (Renderer)", 615 * Mo), P("WindowServer", 524 * Mo), P("Claude Helper (Renderer)", 472 * Mo), P("Opera Helper (Renderer)", 472 * Mo), P("Opera", 348 * Mo), P("Opera Helper (Renderer)", 283 * Mo), P("Opera Helper (Renderer)", 258 * Mo), P("Opera Helper", 257 * Mo)],
+        },
+        new DiskStats
+        {
+            Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
+            Top = [P("Claude", 82e3), P("Stats", 66e3), P("claude", 49e3)],
+        },
+        new NetStats
+        {
+            UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
+            TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi (en0)", InterfaceUp = true,
+            MacAddress = "00:00:5e:00:53:01", LocalIp = "192.0.2.10", PublicIp = "2001:db8:1234:5678:9abc:def0:1234:5678", CountryCode = "FR", ProcessRatesAvailable = true,
+            Top = [P("Stats", 0), P("storekitagent", 0), P("Claude Helper", 0), P("claude", 0), P("Opera Helper", 0), P("Siri", 0), P("Dock", 0), P("Finder", 0)],
+        },
+        new GpuStats
+        {
+            Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, Fps = 60,
+            Top = [P("WindowServer", 27), P("loginwindow", 0), P("Centre de notifications", 0), P("Dock", 0), P("Centre de contrôle", 0), P("Siri", 0), P("Opera Helper", 0), P("WeatherMenu", 0)],
+        });
+
+    static Histories SampleHistory()
+    {
+        var random = new Random(4);
+        var h = new Histories();
+        for (int i = 0; i < 100; i++)
+        {
+            double spike = Math.Pow(random.NextDouble(), 6);
+            h.Cpu.Push(12 + 70 * spike);
+            h.Ram.Push(76 + 2 * random.NextDouble());
+            h.DiskRead.Push(430e6 * Math.Pow(random.NextDouble(), 9));
+            h.DiskWrite.Push(65.9e6 * Math.Pow(random.NextDouble(), 14));
+            h.Upload.Push(837e3 * Math.Pow(random.NextDouble(), 18));
+            h.Download.Push(2e6 * Math.Pow(random.NextDouble(), 14));
+            h.Gpu.Push(12 + 50 * spike);
+            h.GpuMemory.Push(38 + 30 * spike);
+        }
+        return h;
+    }
+}

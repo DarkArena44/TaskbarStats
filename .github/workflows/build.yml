@@ -1,0 +1,75 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+      - name: Render the panels with sample data
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--snapshot', 'shots' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - name: Test the collectors on this machine
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--selftest', 'selftest.json' -Wait -PassThru
+          if (Test-Path selftest.json) { Get-Content selftest.json }
+          if ($p.ExitCode) { exit 1 }
+      - name: Test the collectors without administrator rights
+        shell: pwsh
+        run: |
+          runas /trustlevel:0x20000 "$PWD\dist\TaskbarStats.exe --selftest $PWD\selftest-user.json"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path selftest-user.json); $i++) { Start-Sleep 1 }
+          Start-Sleep 1
+          $result = Get-Content selftest-user.json -Raw | ConvertFrom-Json
+          $result.shown.Disk | ConvertTo-Json -Depth 1
+          Write-Host "Per-process network available: $($result.shown.Net.ProcessRatesAvailable)"
+          if ($result.failures) { throw ($result.failures -join ', ') }
+      - name: Run it in the real taskbar
+        shell: pwsh
+        run: ./tests/live.ps1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: TaskbarStats
+          path: |
+            dist/TaskbarStats.exe
+            dist/THIRD-PARTY-NOTICES.txt
+            shots
+            selftest.json
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: TaskbarStats
+      - run: |
+          files="dist/TaskbarStats.exe dist/THIRD-PARTY-NOTICES.txt"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "TaskbarStats $GITHUB_REF_NAME" --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -87,18 +87,19 @@ public static class Child {
 '@
 $ui = [System.Windows.Automation.AutomationElement]
 New-Item shots -ItemType Directory -Force | Out-Null
-function Find($parent, $scope, $property, $value) {
-    $condition = New-Object System.Windows.Automation.PropertyCondition $property, $value
+function Child($parent, $scope, $name) { $parent.FindFirst($scope, (New-Object System.Windows.Automation.PropertyCondition $ui::NameProperty, $name)) }
+function Setup { Child $ui::RootElement 'Children' 'Installation de TaskbarStats' }
+# Each page is a new window, so look for the window again too.
+function Control($name) {
     for ($i = 0; $i -lt 60; $i++) {
-        $found = $parent.FindFirst($scope, $condition)
+        $window = Setup
+        $found = if ($window) { Child $window 'Descendants' $name }
         if ($found) { return $found }
         Start-Sleep -Milliseconds 500
     }
     Shot 'missing'
-    throw "Not found: $value"
+    throw "Not found: $name"
 }
-function Setup { Find $ui::RootElement 'Children' $ui::NameProperty 'Installation de TaskbarStats' }
-function Control($name) { Find (Setup) 'Descendants' $ui::NameProperty $name }
 function Press($name) { [Child]::Click((Setup).Current.NativeWindowHandle, (Control $name).Current.NativeWindowHandle) }
 function Shot($name) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

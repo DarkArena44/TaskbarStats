@@ -65,7 +65,8 @@ public sealed unsafe class Canvas : IDisposable
     public void Begin(uint* pixels, int width, int height, double scale, int rowBytes = 0)
     {
         End();
-        (_pixels, _width, _height, _stride) = (pixels, width, height, rowBytes > 0 ? rowBytes / 4 : width);
+        _pixels = pixels;
+        (_width, _height, _stride) = (width, height, rowBytes > 0 ? rowBytes / 4 : width);
         var image = new Skia.Image(width, height);
         _surface = sk_surface_new_raster_direct(&image, pixels, _stride * 4, 0, 0, Properties);
         if (_surface == 0) throw new InvalidOperationException($"No surface of {width} x {height}");

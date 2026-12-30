@@ -339,7 +339,7 @@ internal sealed class LinuxMachine : Machine
     {
         const string service = "org.freedesktop.UDisks2";
         double?[] nothing = [null, null, null];
-        if (SystemDrive() is not { } drive || !drive.StartsWith("nvme")) return nothing;
+        if (SystemDrive() is not var (drive, _) || !drive.StartsWith("nvme")) return nothing;
         string path = Run("busctl", "--system", "--json=short", "get-property", service, $"/org/freedesktop/UDisks2/block_devices/{drive}", service + ".Block", "Drive");
         if (path == "") return nothing;
         path = JsonDocument.Parse(path).RootElement.GetProperty("data").GetString()!;

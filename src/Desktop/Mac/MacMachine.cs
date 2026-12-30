@@ -19,7 +19,7 @@ internal sealed unsafe class MacMachine : Machine
     private readonly Dictionary<int, string?> _paths = [];
     private readonly Clock _othersClock = new();
     private long _nextOthers;
-    private Dictionary<int, (double Cpu, double Memory, double Seconds)> _others = [];
+    private Dictionary<int, (double Cpu, double Memory, double Seconds, string Name)> _others = [];
 
     private static double Timebase()
     {
@@ -50,7 +50,7 @@ internal sealed unsafe class MacMachine : Machine
             if (!mine && !_others.ContainsKey(pid)) continue;
             long created = mine ? *(long*)(usage + 80) : 0;
             var process = new Proc { Pid = pid, Created = created, Name = Path.GetFileName(PathOf(pid)) ?? "" };
-            if (process.Name == "") process.Name = pid == 1 ? "launchd" : pid.ToString();
+            if (process.Name == "") process.Name = _others.TryGetValue(pid, out var other) ? other.Name : pid.ToString();
             if (mine)
             {
                 var now = (Cpu: (*(ulong*)(usage + 16) + *(ulong*)(usage + 24)) * _nanoseconds, Read: (double)*(ulong*)(usage + 144), Write: (double)*(ulong*)(usage + 152));
@@ -63,7 +63,7 @@ internal sealed unsafe class MacMachine : Machine
                 }
                 next[(pid, created)] = now;
             }
-            else (process.Cpu, process.PrivateBytes, _) = _others[pid];
+            else (process.Cpu, process.PrivateBytes, _, _) = _others[pid];
             list.Add(process);
         }
         _previous = next;
@@ -74,17 +74,17 @@ internal sealed unsafe class MacMachine : Machine
     private void ReadOthers()
     {
         double seconds = _othersClock.Lap();
-        var next = new Dictionary<int, (double, double, double)>();
-        // "  123  45678  12:34.56"
-        foreach (string line in Run("/bin/ps", "-Axo", "pid=,rss=,time=").Split('\n'))
+        var next = new Dictionary<int, (double, double, double, string)>();
+        // "  123  45678  12:34.56 launchd"
+        foreach (string line in Run("/bin/ps", "-Axo", "pid=,rss=,time=,ucomm=").Split('\n'))
         {
-            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length < 3) continue;
+            var words = line.Split(' ', 4, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length < 4) continue;
             int pid = int.Parse(words[0]);
             double time = 0;
             foreach (string part in words[2].Split(':', '-')) time = time * 60 + Parse(part);
             double load = seconds > 0 && _others.TryGetValue(pid, out var before) ? Math.Max(0, time - before.Seconds) / seconds * 100 : 0;
-            next[pid] = (load, Parse(words[1]) * 1024, time);
+            next[pid] = (load, Parse(words[1]) * 1024, time, words[3].Trim());
         }
         _others = next;
     }
@@ -115,7 +115,9 @@ internal sealed unsafe class MacMachine : Machine
                 kinds[int.Parse(m.Groups[1].Value)] = Native.Property(device, "cluster-type", Native.Text) == "E";
             Native.IOObjectRelease(device);
         }
-        return [.. kinds.Values];
+        if (kinds.ContainsValue(true)) return [.. kinds.Values];
+        // Without that list: the efficient cores come first.
+        return [.. Enumerable.Repeat(true, (int)Native.SysctlNumber("hw.perflevel1.logicalcpu"))];
     }
 
     public override CpuStats Cpu()
@@ -270,7 +272,7 @@ internal sealed unsafe class MacMachine : Machine
         if (next.Count == 0) return [];
         var before = _traffic;
         _traffic = next;
-        return next.Where(t => before.ContainsKey(t.Key)).ToDictionary(t => t.Key, t => (Math.Max(0, t.Value.Down - before[t.Key].Down), Math.Max(0, t.Value.Up - before[t.Key].Up)));
+        return next.ToDictionary(t => t.Key, t => (Math.Max(0, t.Value.Down - before.GetValueOrDefault(t.Key).Down), Math.Max(0, t.Value.Up - before.GetValueOrDefault(t.Key).Up)));
     }
 
     // ---- graphics ----

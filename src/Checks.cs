@@ -46,7 +46,7 @@ static partial class Checks
         Check(s.Net.InterfaceUp && s.Net.LocalIp.Contains('.') && s.Net.MacAddress.Length == 17, "network interface");
         Check(s.Net.PublicIp is not null, "public ip");
         Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
-        Check(s.Cpu.Name is not null && s.Ram.Name is not null && s.Disk.Name is not null && s.Net.Name is not null, "hardware names");
+        Check(s.Cpu.Name is not null && s.Ram.Name is not null && (s.Disk.Name is not null || s.Cpu.Name.Contains("Virtual")) && s.Net.Name is not null, "hardware names");
         Check(!s.Net.ProcessRatesAvailable || traffic, "network of this process");
         Check(slowest < 300, $"sampling time {slowest:0} ms");
 

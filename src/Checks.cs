@@ -19,8 +19,10 @@ static class Checks
         double slowest = 0, written = 0;
         string scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskbarStats.test");
         using var disk = new FileStream(scratch, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough | FileOptions.DeleteOnClose);
+        using var http = new System.Net.Http.HttpClient();
         for (int i = 0; i < 8; i++)
         {
+            if (i == 3) _ = http.GetStringAsync("https://github.com/DarkArena44/TaskbarStats").Result; // then silent
             disk.Write(new byte[8 << 20]);
             Thread.Sleep(1000);
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -43,6 +45,7 @@ static class Checks
         Check(s.Net.PublicIp is not null, "public ip");
         Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
         Check(s.Cpu.Name is not null && s.Ram.Name is not null && s.Disk.Name is not null && s.Net.Name is not null, "hardware names");
+        Check(!s.Net.ProcessRatesAvailable || s.Net.Top.Any(p => p.Name == "TaskbarStats" && p.Value > 0), "network of this process");
         Check(slowest < 300, $"sampling time {slowest:0} ms");
 
         // Addresses stay out of public build logs.
@@ -118,19 +121,19 @@ static class Checks
         },
         new DiskStats
         {
-            Name = "Samsung SSD 990 PRO 1TB", Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
+            Name = "Samsung SSD 990 EVO Plus 1TB", Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
             Top = [P("claude", 82e3), P("TaskbarStats", 66e3), P("claude", 49e3)],
         },
         new NetStats
         {
-            Name = "Intel Wi-Fi 6E AX210 160MHz", UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
+            Name = "Realtek Gaming 2.5GbE", UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
             TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi", InterfaceUp = true,
             MacAddress = "00:00:5e:00:53:01", LocalIp = "192.0.2.10", PublicIp = "2001:db8:1234:5678:9abc:def0:1234:5678", CountryCode = "FR", ProcessRatesAvailable = true,
             Top = [P("TaskbarStats", 0), P("MsMpEng", 0), P("claude", 0), P("claude", 0), P("opera", 0), P("Discord", 0), P("SearchHost", 0), P("explorer", 0)],
         },
         new GpuStats
         {
-            Name = "NVIDIA GeForce RTX 4070 SUPER", Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, Fps = 60,
+            Name = "NVIDIA GeForce RTX 4070 SUPER", Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, RefreshRate = 60,
             Top = [P("dwm", 27), P("System", 0), P("StartMenuExperienceHost", 0), P("SearchHost", 0), P("ShellExperienceHost", 0), P("Discord", 0), P("opera", 0), P("Widgets", 0)],
         });
 

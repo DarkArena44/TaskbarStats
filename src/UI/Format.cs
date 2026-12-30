@@ -6,20 +6,21 @@ namespace TaskbarStats.UI;
 public static class Format
 {
     static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public static string Percent(double v) => Math.Round(v).ToString("0", Inv) + "%";
+    public static string Percent(double v) => Math.Round(v).ToString("0", Fr) + "%";
 
-    public static string Percent1(double v) => v.ToString("0.0", Inv) + "%";
+    public static string Percent1(double v) => v.ToString("0.0", Fr) + "%";
+
+    public static string Number(double v) => v.ToString("0.00", Fr);
 
     public static string Rate(double bytesPerSecond)
     {
         double kb = bytesPerSecond / 1e3;
-        if (kb < 999.5) return kb.ToString("0", Inv) + " KB/s";
+        if (kb < 999.5) return kb.ToString("0", Fr) + " Ko/s";
         double mb = kb / 1e3;
-        if (mb < 99.95) return mb.ToString("0.0", Inv) + " MB/s";
-        if (mb < 999.5) return mb.ToString("0", Inv) + " MB/s";
-        return (mb / 1e3).ToString("0.0", Inv) + " GB/s";
+        if (mb < 99.95) return mb.ToString("0.0", Fr) + " Mo/s";
+        if (mb < 999.5) return mb.ToString("0", Fr) + " Mo/s";
+        return (mb / 1e3).ToString("0.0", Fr) + " Go/s";
     }
 
     /// <summary>1.5 Go style. Memory counts in 1024, disks and network in 1000.</summary>
@@ -39,7 +40,7 @@ public static class Format
     }
 
     public static string DiskSpace(double bytes) =>
-        bytes < 999.95e9 ? (bytes / 1e9).ToString("0.0", Inv) + " GB" : (bytes / 1e12).ToString("0.00", Inv) + " TB";
+        bytes < 999.95e9 ? (bytes / 1e9).ToString("0.0", Fr) + " Go" : (bytes / 1e12).ToString("0.00", Fr) + " To";
 
     /// <summary>The two largest units: 12 j 4 h, 4 h 31 min, 31 min.</summary>
     public static string Uptime(TimeSpan t) =>

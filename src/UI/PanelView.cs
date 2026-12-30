@@ -89,7 +89,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         if (Part is not { } part) return;
         double room = _update.Left - 16 - start;
         if (Px.Width(part, Theme.Caption) > room)
-            foreach (var brand in (string[])["AMD ", "Intel ", "NVIDIA "])
+            foreach (var brand in (string[])["AMD ", "Intel ", "NVIDIA ", "Samsung SSD ", "Realtek "])
                 if (part.StartsWith(brand, StringComparison.OrdinalIgnoreCase)) part = part[brand.Length..];
         p.Text(part, start, 49, Theme.Caption, Theme.Sub, maxWidth: room);
     }
@@ -221,7 +221,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         p.Ring(132, 220, 100, Theme.Gray, (c.System, Theme.RingRed), (c.User, Theme.RingBlue));
         p.Text(Format.Percent(c.Total), 132, 220, Theme.Title, Theme.White, Align.Center);
         Icons.Pulse(p, 265, 184);
-        Info(p, 298, 168, (c.FrequencyMHz / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " GHz", "Fréquence");
+        Info(p, 298, 168, Format.Number(c.FrequencyMHz / 1000) + " GHz", "Fréquence");
         Icons.Clock(p, 265, 256);
         Info(p, 298, 240, Format.Uptime(c.Uptime), "Allumé depuis");
 
@@ -257,7 +257,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     static void LoadColumn(Px p, double x, double y, string label, double value)
     {
         p.Text(label, x, y + 47.5, Theme.Caption, Theme.Sub, Align.Center);
-        p.Text(value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y + 83.5, Theme.Title, Theme.White, Align.Center);
+        p.Text(Format.Number(value), x, y + 83.5, Theme.Title, Theme.White, Align.Center);
     }
 
     static void CoreBars(Px p, CoreLoad[] cores)
@@ -307,7 +307,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Row(p, 737, Theme.Blue, "Application", Format.Size(r.App, 1024));
         Row(p, 781, Theme.Orange, "Verrouillée", Format.Size(r.Wired, 1024));
         Row(p, 825, Theme.Pink, "Compressée", Format.Size(r.Compressed, 1024));
-        Row(p, 869, Theme.Gray, "Inactive", Format.Size(r.Free, 1024));
+        Row(p, 869, Theme.Gray, "Libre", Format.Size(r.Free, 1024));
         Row(p, 913, null, "Pression mémoire", r.Pressure switch
         {
             MemoryPressure.Critical => "Critique", MemoryPressure.Warning => "Avertissement", _ => "Normale",
@@ -321,7 +321,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         p.Ring(160, 220, 104, Theme.Gray, (d.UsedPercent, Theme.RingBlue));
         p.Text(Format.Percent(d.UsedPercent), 160, 220, Theme.Title, Theme.White, Align.Center);
         Icons.Dot(p, 321, 114, filled: false);
-        Info(p, 354, 99, Format.DiskSpace(d.Free), "Inactive");
+        Info(p, 354, 99, Format.DiskSpace(d.Free), "Libre");
         Icons.Dot(p, 321, 178, filled: true);
         Info(p, 354, 163, Format.DiskSpace(d.Used), "Utilisée");
         Icons.Arrow(p, 321, 242, up: true, Theme.Sub, 11, 9, 2);
@@ -398,7 +398,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     }
 
     static string Milliseconds(double? v) =>
-        v is { } ms ? ms.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " ms" : "–";
+        v is { } ms ? Format.Number(ms) + " ms" : "–";
 
     static void RateBlock(Px p, double cy, double rate, string label, bool up, Brush brush, Brush tile)
     {
@@ -458,7 +458,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Icons.Memory(p, 320, 221);
         Info(p, 354, 205, Format.Size(g.MemoryUsed, 1024), "Mémoire utilisée");
         Icons.Pulse(p, 321, 293);
-        Info(p, 354, 277, $"{g.Fps:0}", "FPS");
+        Info(p, 354, 277, $"{g.RefreshRate:0} Hz", "Écran");
 
         Section(p, 369, "Historique d'utilisation");
         Area(p, history.Gpu, 404, 584);

@@ -40,6 +40,7 @@ internal sealed class NetCollector : IDisposable
 
     private TraceEventSession? _session;
     private Dictionary<int, (long Down, long Up)> _traffic = [];
+    private readonly Queue<(double Seconds, Dictionary<int, (long Down, long Up)> Traffic)> _recentTraffic = new();
     private volatile bool _tracing;
 
     public NetCollector()
@@ -111,7 +112,7 @@ internal sealed class NetCollector : IDisposable
                 }
                 name = _ssid;
             }
-            else name = nic.Description;
+            else name = Hardware.Clean(nic.Description);
         }
         _interfaceId = nic?.Id;
 
@@ -334,8 +335,14 @@ internal sealed class NetCollector : IDisposable
             traffic = _traffic;
             _traffic = [];
         }
-        double seconds = _processClock.Lap();
-        if (!_tracing || seconds <= 0) return [];
+        double lap = _processClock.Lap();
+        if (!_tracing || lap <= 0) return [];
+        // Over ten seconds: most programs are silent in any given second, and the list would be empty.
+        _recentTraffic.Enqueue((lap, traffic));
+        while (_recentTraffic.Count > 10) _recentTraffic.Dequeue();
+        double seconds = _recentTraffic.Sum(x => x.Seconds);
+        traffic = _recentTraffic.SelectMany(x => x.Traffic).GroupBy(x => x.Key)
+            .ToDictionary(x => x.Key, x => (x.Sum(t => t.Value.Down), x.Sum(t => t.Value.Up)));
         return processes.Top(8,
             p => traffic.GetValueOrDefault(p.Pid).Down / seconds,
             p => traffic.GetValueOrDefault(p.Pid).Up / seconds,

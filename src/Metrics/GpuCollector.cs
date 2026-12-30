@@ -78,13 +78,13 @@ internal sealed class GpuCollector
             VideoDecodeLoad = Math.Min(100, engines.Values.Where(e => e.Decode).Select(e => e.Load).DefaultIfEmpty().Max()),
             MemoryUsed = used,
             MemoryPercent = Math.Min(100, percent),
-            Fps = ReadFps(),
+            RefreshRate = ReadRefreshRate(),
             Top = processes.Top(8, p => perProcess.GetValueOrDefault(p.Pid), skipIdle: true),
         };
     }
 
     /// <summary>Refresh rate of the screen. The frame rate of a game would need admin tracing.</summary>
-    private static double ReadFps()
+    private static double ReadRefreshRate()
     {
         var info = new byte[292];
         BitConverter.GetBytes(info.Length).CopyTo(info, 0);

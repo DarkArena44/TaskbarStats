@@ -92,7 +92,7 @@ public sealed record NetStats
     public string? CountryCode { get; init; }
     /// <summary>False when the app is not elevated: per-process rates are then unknown and Top is empty.</summary>
     public bool ProcessRatesAvailable { get; init; }
-    /// <summary>Value = download rate, Value2 = upload rate, highest sum first, at most 8.</summary>
+    /// <summary>Value = download rate, Value2 = upload rate over the last ten seconds, highest sum first, at most 8.</summary>
     public ProcessStat[] Top { get; init; } = [];
 }
 
@@ -105,7 +105,7 @@ public sealed record GpuStats
     public double MemoryUsed { get; init; }
     public double MemoryPercent { get; init; }
     /// <summary>Refresh rate of the main screen.</summary>
-    public double Fps { get; init; }
+    public double RefreshRate { get; init; }
     /// <summary>Value = GPU %, highest first, at most 8.</summary>
     public ProcessStat[] Top { get; init; } = [];
 }

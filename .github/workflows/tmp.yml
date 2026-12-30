@@ -1,0 +1,47 @@
+name: tmp
+on:
+  push:
+    branches: [claude/french-units]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [live, installer, update]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+      - name: Snapshots
+        if: matrix.part == 'live'
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--snapshot', 'shots' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - name: Selftest
+        if: matrix.part == 'live'
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--selftest', 'selftest.json' -Wait -PassThru
+          $r = Get-Content selftest.json -Raw | ConvertFrom-Json
+          foreach ($k in 'Cpu','Ram','Disk','Net','Gpu') { "ok: name $k = $($r.shown.$k.Name)" }
+          $r.shown.Net.Top | ForEach-Object { "ok: net $($_.Name) $($_.Value) $($_.Value2)" }
+          "ok: tracing $($r.shown.Net.ProcessRatesAvailable) screen $($r.shown.Gpu.RefreshRate)"
+          if ($p.ExitCode) { throw "Failed: $($r.failures -join ', ')" }
+      - name: Test
+        shell: pwsh
+        run: ./tests/${{ matrix.part }}.ps1
+      - name: Pictures
+        if: always() && matrix.part != 'installer'
+        shell: pwsh
+        run: |
+          Remove-Item shots\setup-*; Compress-Archive shots\* shots.zip
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots.zip"))
+          for ($i = 0; $i -lt $b.Length; $i += 8000) { "B64${{ matrix.part }}:" + $b.Substring($i, [Math]::Min(8000, $b.Length - $i)) }

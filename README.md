@@ -27,7 +27,7 @@ Pour désinstaller, va dans Paramètres > Applications.
 1. Ouvre le fichier `.dmg` et glisse TaskbarStats dans Applications.
 2. Ouvre TaskbarStats depuis Applications. La première fois, le Mac la bloque, car l'app n'est pas enregistrée chez Apple : ferme le message, va dans Réglages Système > Confidentialité et sécurité, descends, puis clique sur « Ouvrir quand même ».
 
-Les valeurs s'affichent en haut au milieu de l'écran, juste sous la caméra (dans la barre des menus si l'écran n'a pas d'encoche).
+Les valeurs s'affichent en haut au milieu de chaque écran : dans la barre des menus, ou juste sous l'encoche s'il y en a une. Quand une app en plein écran cache la barre des menus, elles reviennent avec elle dès que la souris touche le haut de l'écran.
 
 <img src="docs/Mac.png" width="620" alt="La barre en haut de l'écran d'un Mac">
 

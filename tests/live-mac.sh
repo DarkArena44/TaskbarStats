@@ -53,7 +53,8 @@ echo 'ok: the menu opens and closes'
 [ "$(count)" = 1 ] || fail 'The strip did not come back'
 echo 'ok: the strip comes with the menu bar in full screen'
 if clang -fobjc-arc -framework Foundation -framework CoreGraphics -undefined dynamic_lookup "$(dirname "$0")/screen.m" -o "$tool-screen"; then
-    "$tool-screen" & second=$!
+    "$tool-screen" > shots/screen.log 2>&1 & second=$!
+    trap 'kill "$second" 2> /dev/null || true' EXIT
     sleep 6; "$tool" screens; windows; shot screens
     n=$("$tool" screens | wc -l | tr -d ' ')
     [ "$(count)" = "$n" ] || fail "Not one strip on each of the $n screens"

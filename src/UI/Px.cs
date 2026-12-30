@@ -16,7 +16,7 @@ public enum Align { Left, Center, Right }
 /// </summary>
 public sealed class Px(DrawingContext dc, double pixelsPerDip)
 {
-    static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI"), Symbols = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI");
     const double HalfCapHeight = 0.7 / 2;
 
     public DrawingContext Dc => dc;
@@ -65,13 +65,6 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
         double left = x / 2 - align switch { Align.Center => w / 2, Align.Right => w, _ => 0 };
         DrawAtRealSize(ft, left, cy / 2 + HalfCapHeight * st.Size - ft.Baseline);
         return w * 2;
-    }
-
-    /// <summary>One of the symbols that come with Windows, centred.</summary>
-    public void Symbol(string s, double cx, double cy, double size, Brush brush)
-    {
-        var ft = Format(s, Symbols, FontWeights.Normal, size, brush);
-        DrawAtRealSize(ft, cx / 2 - ft.Width / 2, cy / 2 - ft.Height / 2);
     }
 
     public void Box(double x, double y, double w, double h, double radius, Brush fill) =>

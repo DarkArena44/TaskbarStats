@@ -13,10 +13,6 @@ public static class Icons
 {
     static readonly Pen Thin = Px.Pen(Theme.Sub, 2), Head = Px.Pen(Theme.Icon, 2);
 
-    public static void TaskManager(Px p, double cx, double cy) => p.Symbol("\uE9D9", cx, cy, 16, Theme.Icon);
-
-    public static void Settings(Px p, double cx, double cy) => p.Symbol("\uE713", cx, cy, 16, Theme.Icon);
-
     public static void Pulse(Px p, double cx, double cy) =>
         p.Path(Thin, "M-12,1 H-6 L-3,-12 L1,12 L5,-6 L7,1 H12", cx, cy);
 

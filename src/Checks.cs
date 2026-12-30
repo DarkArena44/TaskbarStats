@@ -59,7 +59,7 @@ static class Checks
         Save(bar, folder, "Bar", Brushes.Black);
 
         var history = SampleHistory();
-        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { });
         foreach (var kind in Enum.GetValues<PanelKind>())
         {
             var view = new PanelView(kind, history, none);

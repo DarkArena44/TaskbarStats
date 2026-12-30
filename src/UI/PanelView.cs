@@ -7,7 +7,7 @@ namespace TaskbarStats.UI;
 
 public enum PanelKind { Cpu, Ram, Disk, Net, Gpu }
 
-public sealed record PanelActions(Action TaskManager, Action Menu, Action StorageSettings, Action NetworkSettings,
+public sealed record PanelActions(Action StorageSettings, Action NetworkSettings,
     Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate);
 
 /// <summary>One popup. Coordinates are pixels of the 2x screenshots, relative to the panel's top-left corner.</summary>
@@ -16,7 +16,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     public const double PanelWidth = 592;
     const double Left = 16, Right = 576, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
 
-    readonly List<(Rect Area, Action Run, bool Body)> _targets = [];
+    readonly List<(Rect Area, Action Run)> _targets = [];
     Snapshot? _data;
     double _scroll;
 
@@ -52,12 +52,10 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     Action? Hit(Point p)
     {
-        p = new Point(p.X * 2, p.Y * 2);
-        foreach (var (area, run, body) in _targets)
-        {
-            if (body && p.Y < HeaderHeight) continue;
-            if (area.Contains(body ? new Point(p.X, p.Y + _scroll) : p)) return run;
-        }
+        if (p.Y * 2 < HeaderHeight) return null;
+        p = new Point(p.X * 2, p.Y * 2 + _scroll);
+        foreach (var (area, run) in _targets)
+            if (area.Contains(p)) return run;
         return null;
     }
 
@@ -69,7 +67,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         _targets.Clear();
         dc.PushTransform(new ScaleTransform(0.5, 0.5));
         dc.DrawRoundedRectangle(Theme.Background, Px.Pen(Theme.Border, 2), new Rect(1, 1, PanelWidth - 2, h - 2), 16, 16);
-        Header(new Px(dc, dpi));
+        new Px(dc, dpi).Text(Title, 20, 43, Theme.Title, Theme.White);
         dc.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, PanelWidth, Math.Max(0, h - HeaderHeight - BottomMargin))));
         dc.PushTransform(new TranslateTransform(0, -Math.Round(_scroll / 2 * dpi) / dpi * 2));
         Draw(new Px(dc, dpi), _data);
@@ -91,15 +89,6 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         PanelKind.Net => $"Réseau, envoi {Format.Rate(d.Net.UploadRate)}, téléchargement {Format.Rate(d.Net.DownloadRate)}",
         _ => $"GPU {Format.Percent(d.Gpu.Load)}",
     };
-
-    void Header(Px p)
-    {
-        p.Text(Title, 20, 43, Theme.Title, Theme.White);
-        Icons.TaskManager(p, 502, 41);
-        Icons.Settings(p, 554, 41);
-        _targets.Add((new Rect(475, 14, 52, 54), actions.TaskManager, false));
-        _targets.Add((new Rect(527, 14, 54, 54), actions.Menu, false));
-    }
 
     /// <summary>Draws the content and returns its height. A null drawing surface only measures.</summary>
     double Draw(Px? p, Snapshot d)
@@ -127,7 +116,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     static void Section(Px p, double y, string title) => p.Text(title, 20, y, Theme.Strong, Theme.White);
 
-    void HeadButton(double y, Action run) => _targets.Add((new Rect(535, y - 22, 44, 44), run, true));
+    void HeadButton(double y, Action run) => _targets.Add((new Rect(535, y - 22, 44, 44), run));
 
     static void Row(Px p, double y, Brush? swatch, string label, string value)
     {
@@ -401,7 +390,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     {
         p.Box(r.X, r.Y, r.Width, r.Height, 10, Theme.Button);
         p.Text(label, r.X + r.Width / 2, r.Y + r.Height / 2 + 0.5, Theme.Text, Theme.White, Align.Center);
-        _targets.Add((r, run, true));
+        _targets.Add((r, run));
     }
 
     /// <summary>Long IPv6 addresses wrap after the fourth group. Returns the y of the last line.</summary>

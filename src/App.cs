@@ -121,8 +121,6 @@ public sealed class App : Application
         if (same || _bar is null || _last is null) return;
 
         var view = new PanelView(kind, _history, new PanelActions(
-            TaskManager: () => Open(Path.Combine(Environment.SystemDirectory, "taskmgr.exe")),
-            Menu: OpenMenu,
             StorageSettings: () => Open("ms-settings:storagesense"),
             NetworkSettings: () => Open("ms-settings:network"),
             WifiPermission: () => Open("ms-settings:privacy-location"),

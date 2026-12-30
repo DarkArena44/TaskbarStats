@@ -15,8 +15,7 @@ public static class Theme
         Gray = Px.Brush("#6F7070"), Teal = Px.Brush("#58C0CD"), Purple = Px.Brush("#5F55EC"), Green = Px.Brush("#68CE67"),
         RingRed = Px.Brush("#EB534D"), RingBlue = Px.Brush("#3F8FF7"), RingOrange = Px.Brush("#F09748"), RingPink = Px.Brush("#EB4A63"),
         BarTrack = Px.Brush("#535454"), CoreTrack = Px.Brush("#383838"), Button = Px.Brush("#3D3D3D"),
-        UploadTile = Px.Brush("#453637"), DownloadTile = Px.Brush("#343C48"),
-        TaskbarRed = Px.Brush("#EC5D4E"), TaskbarBlue = Px.Brush("#428CF7");
+        UploadTile = Px.Brush("#453637"), DownloadTile = Px.Brush("#343C48");
 
     // The sizes of Windows 11: 12 for captions, 14 for text, 20 for titles.
     public static readonly TextStyle

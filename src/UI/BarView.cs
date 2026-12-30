@@ -80,10 +80,8 @@ public sealed class BarView : FrameworkElement
             Item(p, 32, "CPU", d.Cpu.Total);
             Item(p, 126 + gap, "RAM", d.Ram.UsedPercent);
             Item(p, 220 + 2 * gap, "SSD", d.Disk.UsedPercent);
-            dc.DrawEllipse(Theme.TaskbarRed, null, new Point(318 + net, 14), 6, 6);
-            dc.DrawEllipse(Theme.TaskbarBlue, null, new Point(318 + net, 46), 6, 6);
-            p.Text(Format.Rate(d.Net.UploadRate), 438 + net, 14, Theme.Caption, _text, Align.Right);
-            p.Text(Format.Rate(d.Net.DownloadRate), 438 + net, 46, Theme.Caption, _text, Align.Right);
+            Rate(p, 314 + net, 14, d.Net.UploadRate, up: true);
+            Rate(p, 314 + net, 46, d.Net.DownloadRate, up: false);
             Item(p, 470 + 4 * gap, "GPU", d.Gpu.Load);
         }
         dc.Pop();
@@ -93,5 +91,11 @@ public sealed class BarView : FrameworkElement
     {
         p.Text(label, x, 14, Theme.Caption, _text);
         p.Text(Format.Percent(value), x, 46, Theme.TaskbarValue, _text);
+    }
+
+    void Rate(Px p, double x, double y, double rate, bool up)
+    {
+        Icons.Arrow(p, x + 7, y, up, _text, 8, 6, 2);
+        p.Text(Format.Rate(rate), x + 24, y, Theme.Caption, _text);
     }
 }

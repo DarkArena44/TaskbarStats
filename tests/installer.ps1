@@ -127,9 +127,9 @@ function Shot($name) {
 $folder = "$env:LOCALAPPDATA\Mes apps\TaskbarStats"
 
 AsUser "$PWD\dist\TaskbarStats-Setup.exe"
-Control 'Suivant >' | Out-Null
+Control 'Suivant' | Out-Null
 Shot 'welcome'
-Press 'Suivant >'
+Press 'Suivant'
 Control 'Installer' | Out-Null
 Shot 'folder'
 [Wizard]::Type([Wizard]::Window($window), "$env:ProgramFiles\TaskbarStats")
@@ -154,7 +154,7 @@ Start-Sleep 3
 
 # An update, without the start with Windows this time.
 AsUser "$PWD\update\TaskbarStats-Setup.exe"
-Press 'Suivant >'
+Press 'Suivant'
 Press 'Installer'
 Press 'Lancer au démarrage de Windows'
 Shot 'unticked'

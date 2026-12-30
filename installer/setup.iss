@@ -44,7 +44,8 @@ Name: fr; MessagesFile: compiler:Languages\French.isl
 SetupWindowTitle=Installation de %1
 UninstallAppFullTitle=Désinstallation de %1
 WelcomeLabel1=Installe TaskbarStats
-WelcomeLabel2=TaskbarStats s'installe sur ton PC en quelques étapes. S'il est ouvert, il se ferme tout seul le temps de l'installation.%n%nClique sur Suivant pour commencer.
+WelcomeLabel2=TaskbarStats s'installe sur ton PC en quelques étapes. S'il est ouvert, il se ferme tout seul le temps de l'installation.
+ClickNext=Clique sur Suivant pour commencer.
 WizardSelectDir=Choisis le dossier d'installation
 SelectDirDesc=Choisis où installer TaskbarStats.
 SelectDirLabel3=TaskbarStats va s'installer dans le dossier ci-dessous.

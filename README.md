@@ -29,18 +29,18 @@ Pour désinstaller, va dans Paramètres > Applications.
 
 Les valeurs s'affichent en haut au milieu de l'écran, juste sous la caméra (sous la barre des menus si l'écran n'a pas d'encoche).
 
-<img src="docs/Mac.png" width="600" alt="La barre en haut de l'écran d'un Mac">
+<img src="docs/Mac.png" width="620" alt="La barre en haut de l'écran d'un Mac">
 
 Pour désinstaller, fais un clic droit sur la barre, décoche « Lancer au démarrage », quitte l'app, puis mets-la à la corbeille.
 
 ### Linux
 
 1. Rends le fichier exécutable : clic droit > Propriétés > autoriser l'exécution, ou `chmod +x TaskbarStats-Linux.AppImage`.
-2. Ouvre-le. L'app se copie dans ton dossier personnel et s'ajoute au menu des applications : tu peux ensuite effacer le fichier téléchargé.
+2. Ouvre-le. L'app se copie dans ton dossier personnel et s'ajoute au menu des applications : tu peux ensuite effacer le fichier téléchargé. Si rien ne s'ouvre, installe le paquet `fuse3`.
 
 Les valeurs s'affichent sur le panneau du bas, ou en bas à gauche s'il n'y en a pas. Tu peux les déplacer avec la souris. Pour désinstaller, fais un clic droit sur la barre, puis « Désinstaller ».
 
-<img src="docs/Linux.png" width="600" alt="La barre sur le panneau d'un bureau Linux">
+<img src="docs/Linux.png" width="620" alt="La barre sur le panneau d'un bureau Linux">
 
 ## Comment ça marche
 

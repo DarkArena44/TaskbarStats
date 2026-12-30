@@ -289,7 +289,8 @@ internal sealed class LinuxMachine : Machine
             string[] below = Directory.Exists(slaves) ? Directory.GetFileSystemEntries(slaves) : [];
             if (below.Length == 0) break;
             if (below.Length > 1) counted ??= device; // a volume over several drives knows the whole traffic
-            device = Path.GetFileName(below.Order().First());
+            // A real drive before a volume in memory.
+            device = Path.GetFileName(below.OrderBy(b => File.ResolveLinkTarget(b, true)?.FullName.Contains("/virtual/") ?? true).ThenBy(b => b).First());
         }
         if (File.Exists($"/sys/class/block/{device}/partition"))
             device = Path.GetFileName(Path.GetDirectoryName(File.ResolveLinkTarget($"/sys/class/block/{device}", true)!.FullName)!);

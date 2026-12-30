@@ -1,5 +1,5 @@
 # Plays the part of GitHub's releases for the update tests: version 99.0 is the file given as argument.
-import http.server, os, sys
+import http.server, os, socketserver, sys
 file = sys.argv[1]
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -11,4 +11,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Length", str(os.path.getsize(file))); self.end_headers()
             with open(file, "rb") as f: self.wfile.write(f.read())
         else: self.send_error(404)
-http.server.HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+# Not HTTPServer: it looks up the name of the computer, for which macOS asks a permission.
+socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer(("127.0.0.1", 8765), Handler).serve_forever()

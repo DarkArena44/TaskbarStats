@@ -3,7 +3,9 @@ import AppKit
 
 let args = CommandLine.arguments
 func send(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton) {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: button)!.post(tap: .cghidEventTap)
+    let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: button)!
+    e.flags = [] // or else it keeps the control key of an earlier click
+    e.post(tap: .cghidEventTap)
     usleep(60_000)
 }
 switch args[1] {

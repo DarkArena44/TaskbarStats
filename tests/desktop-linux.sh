@@ -28,7 +28,7 @@ cat > "$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" <<'X'
 X
 Xvfb :77 -screen 0 1920x1080x24 > /dev/null 2>&1 & started=$!
 sleep 1
-dbus-run-session -- sh -c 'xfwm4 --compositor=on & xsetroot -solid "#2d5a7b"; exec xfce4-panel' > shots/desktop.log 2>&1 & started="$started $!"
+dbus-run-session -- sh -c 'xfwm4 --compositor=on & exec xfce4-panel' > shots/desktop.log 2>&1 & started="$started $!"
 trap 'kill $started 2> /dev/null || true' EXIT
 sleep 5
 shot() { import -window root "shots/linux-$1.png"; }

@@ -16,7 +16,7 @@ Dans la barre des tâches de Windows et dans la barre des menus du Mac.
 &nbsp;
 <a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg"><img src="docs/download-mac.svg" height="64" alt="Télécharger pour Mac (puce Apple)"></a>
 
-<sub>Gratuit et open source · [Mac avec processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg) · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
+<sub>Gratuit, léger et open source · [Mac avec processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg) · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
 
 <br>
 
@@ -44,6 +44,18 @@ Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
 - **La santé du disque :** température, usure et total des données lues et écrites.
 - **La connexion :** débits, latence, coupures et adresses IP.
 - **Les mises à jour :** le bouton « MAJ » installe la dernière version et garde tes réglages.
+
+## Toute légère
+
+L'app reste ouverte toute la journée, alors elle se fait oublier : une dizaine de Mo de mémoire et environ 1 % d'un seul cœur, ou moins. La version 1.8.0 a été réécrite de l'intérieur pour ça, sans changer son apparence.
+
+| Au repos | Windows | Mac M1 |
+|---|---|---|
+| **Mémoire** | **12 Mo** <sub>(avant : 102 Mo)</sub> | **15 Mo** <sub>(avant : 132 Mo)</sub> |
+| **Processeur** | **0,4 % d'un cœur** <sub>(avant : 3,9 %)</sub> | **1,1 % d'un cœur** <sub>(avant : 3,1 %)</sub> |
+| **Téléchargement** | **3,7 Mo** <sub>(avant : 60 Mo)</sub> | **5,5 Mo** <sub>(avant : 42 Mo)</sub> |
+
+<sub>Versions 1.7.0 et 1.8.0, mesurées pendant 30 à 60 secondes. Au repos : panneaux fermés. Les valeurs changent un peu d'un ordinateur à l'autre.</sub>
 
 ## Aussi sur Mac
 

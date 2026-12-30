@@ -55,7 +55,7 @@ L'app reste ouverte toute la journée, alors elle se fait oublier : une dizaine 
 | **Processeur** | **0,4 % d'un cœur** <sub>(avant : 3,9 %)</sub> | **1,1 % d'un cœur** <sub>(avant : 3,1 %)</sub> |
 | **Téléchargement** | **3,7 Mo** <sub>(avant : 60 Mo)</sub> | **5,5 Mo** <sub>(avant : 42 Mo)</sub> |
 
-<sub>Versions 1.7.0 et 1.8.0, mesurées pendant 30 à 60 secondes. Au repos : panneaux fermés. Les valeurs changent un peu d'un ordinateur à l'autre.</sub>
+<sub>Versions 1.7.0 et 1.8.0, mesurées pendant 30 à 60 secondes. Au repos : panneaux fermés ; pour la 1.7.0 sur Mac, l'app était en cours d'utilisation. Les valeurs changent un peu d'un ordinateur à l'autre.</sub>
 
 ## Aussi sur Mac
 

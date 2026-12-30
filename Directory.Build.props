@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Shared by the app and its installer. Raise it for each release. -->
+  <!-- Shared by the app and its installer. A higher version in main is released on its own. -->
   <PropertyGroup>
     <Version>1.4.1</Version>
   </PropertyGroup>

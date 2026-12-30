@@ -83,10 +83,10 @@ public static class Wizard {
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
     static string Class(IntPtr w) { var s = new StringBuilder(99); GetClassNameW(w, s, 99); return s.ToString(); }
     static string Text(IntPtr w) { var s = new StringBuilder(999); SendMessageW(w, 0xD, (IntPtr)999, s); return s.ToString().Replace("&", ""); }
-    // The window of this class, or the first message box.
+    // The first window with this class or this title.
     public static IntPtr Window(string name) {
         IntPtr found = IntPtr.Zero;
-        EnumWindows((w, l) => { if (IsWindowVisible(w) && Class(w) == name) { found = w; return false; } return true; }, IntPtr.Zero);
+        EnumWindows((w, l) => { if (IsWindowVisible(w) && (Class(w) == name || Text(w) == name)) { found = w; return false; } return true; }, IntPtr.Zero);
         return found;
     }
     static List<IntPtr> Controls(IntPtr window) {
@@ -135,7 +135,7 @@ Shot 'folder'
 [Wizard]::Type([Wizard]::Window($window), "$env:ProgramFiles\TaskbarStats")
 Press 'Installer'
 Check ([Wizard]::Control([Wizard]::Window($window), 'Installer') -ne [IntPtr]::Zero -and -not (Test-Path "$env:ProgramFiles\TaskbarStats")) 'it refuses a folder for administrators'
-$window = '#32770'
+$window = 'Installation'
 Shot 'refused'
 Press 'OK'
 $window = 'TWizardForm'

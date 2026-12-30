@@ -129,7 +129,14 @@ public sealed class BarWindow : PlainWindow
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         Console.Error.WriteLine($"DBG R {e.InitialPressMouseButton} {_pressed} {_moved}");
-        if (e.InitialPressMouseButton == MouseButton.Right) MenuAsked?.Invoke();
+        // On a Mac, a click with the control key is a right click.
+        bool menu = e.InitialPressMouseButton == MouseButton.Right || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (menu)
+        {
+            _pressed = false;
+            MenuAsked?.Invoke();
+            return;
+        }
         if (e.InitialPressMouseButton != MouseButton.Left || !_pressed) return;
         _pressed = false;
         if (_moved) Remember(_last - MainScreen.Bounds.TopLeft);

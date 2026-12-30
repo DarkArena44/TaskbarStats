@@ -266,6 +266,7 @@ internal sealed class LinuxMachine : Machine
     // ---- disk ----
 
     private readonly string? _drive = SystemDrive();
+    private readonly string[] _counters = Counters(SystemDrive());
     private readonly Clock _diskClock = new();
     private (double Read, double Written) _sectors;
     private string? _temperature;
@@ -291,15 +292,32 @@ internal sealed class LinuxMachine : Machine
         return Directory.Exists($"/sys/block/{device}") ? device : null;
     }
 
+    /// <summary>The names under which the kernel counts the traffic of a drive.</summary>
+    private static string[] Counters(string? drive)
+    {
+        if (drive is null) return [];
+        // An NVMe drive that several controllers may share can count under its paths only: "nvme0c0n1" for "nvme0n1".
+        if (Regex.Match(drive, @"^(nvme\d+)(n\d+)$") is { Success: true } m && Words(Read($"/sys/block/{drive}/stat")).All(w => w == "0"))
+        {
+            var paths = Directory.EnumerateFileSystemEntries("/sys/block", $"{m.Groups[1].Value}c*{m.Groups[2].Value}").Select(p => Path.GetFileName(p)!).ToArray();
+            if (paths.Length > 0) return paths;
+        }
+        return [drive];
+    }
+
     public override DiskStats Disk()
     {
         var space = new DriveInfo("/");
         double read = 0, write = 0;
         if (_drive is not null)
         {
-            var stat = Words(Fast($"/sys/block/{_drive}/stat"));
+            var now = (Read: 0.0, Written: 0.0);
+            foreach (string counted in _counters)
+            {
+                var stat = Words(Fast($"/sys/block/{counted}/stat"));
+                now = (now.Read + Number(stat[2]) * 512, now.Written + Number(stat[6]) * 512);
+            }
             double seconds = _diskClock.Lap();
-            var now = (Read: Number(stat[2]) * 512, Written: Number(stat[6]) * 512);
             if (seconds > 0) (read, write) = (Math.Max(0, now.Read - _sectors.Read) / seconds, Math.Max(0, now.Written - _sectors.Written) / seconds);
             _sectors = now;
         }

@@ -15,6 +15,14 @@ case "windows": // x y width height, from the top left corner
         let b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! CFDictionary)!
         if b.width > 50 { print(Int(b.minX), Int(b.minY), Int(b.width), Int(b.height)) }
     }
+case "controlclick":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)!
+        e.flags = .maskControl
+        e.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
 case "click", "rightclick":
     let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!), right = args[1] == "rightclick"
     send(.mouseMoved, p, .left)

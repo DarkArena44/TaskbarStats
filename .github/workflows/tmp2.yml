@@ -1,0 +1,15 @@
+name: drives
+on:
+  push:
+    branches: [claude/mac-linux]
+permissions:
+  contents: read
+jobs:
+  drives:
+    strategy:
+      matrix: { n: [1, 2, 3] }
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          uname -r; lsblk; ls /sys/block /sys/class/block; f() { grep . /sys/block/*/stat /sys/class/block/nvme*/stat /proc/diskstats | grep -v ' 0 0 0 0 0 0 0 0 0 0 0 0' || true; }
+          f; dd if=/dev/zero of=$HOME/x bs=1M count=50 oflag=dsync; sync; echo AFTER; f; cat /sys/block/nvme*/queue/iostats || true; findmnt /; ls -la /sys/class/nvme-subsystem/*/ || true

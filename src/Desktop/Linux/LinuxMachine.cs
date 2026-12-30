@@ -265,15 +265,16 @@ internal sealed class LinuxMachine : Machine
 
     // ---- disk ----
 
-    private readonly string? _drive = SystemDrive();
-    private readonly string[] _counters = Counters(SystemDrive());
+    private readonly string? _drive, _counted;
     private readonly Clock _diskClock = new();
     private (double Read, double Written) _sectors;
     private string? _temperature;
     private readonly Slow<double?[]> _smart = new(TimeSpan.FromMinutes(5), Smart);
 
-    /// <summary>The physical drive that holds the system: "nvme0n1", "sda".</summary>
-    private static string? SystemDrive()
+    public LinuxMachine() => (_drive, _counted) = SystemDrive() ?? default;
+
+    /// <summary>The physical drive that holds the system, such as "nvme0n1" or "sda", and the device that counts its traffic.</summary>
+    private static (string Drive, string Counted)? SystemDrive()
     {
         // 36 35 98:0 /root / rw - ext4 /dev/sda2 rw
         var mount = Read("/proc/self/mountinfo").Split('\n').Select(l => l.Split(' ')).LastOrDefault(f => f.Length > 9 && f[4] == "/");
@@ -281,28 +282,18 @@ internal sealed class LinuxMachine : Machine
         string device = mount[Array.IndexOf(mount, "-") + 2];
         try { device = File.ResolveLinkTarget($"/sys/dev/block/{mount[2]}", true)?.Name ?? File.ResolveLinkTarget(device, true)?.Name ?? Path.GetFileName(device); }
         catch (IOException) { device = Path.GetFileName(device); }
+        string? counted = null;
         for (int i = 0; i < 5; i++) // encrypted and logical volumes are layers over a partition
         {
             string slaves = $"/sys/class/block/{device}/slaves";
-            if (!Directory.Exists(slaves) || Directory.EnumerateFileSystemEntries(slaves).FirstOrDefault() is not { } below) break;
-            device = Path.GetFileName(below);
+            string[] below = Directory.Exists(slaves) ? Directory.GetFileSystemEntries(slaves) : [];
+            if (below.Length == 0) break;
+            if (below.Length > 1) counted ??= device; // a volume over several drives knows the whole traffic
+            device = Path.GetFileName(below.Order().First());
         }
         if (File.Exists($"/sys/class/block/{device}/partition"))
             device = Path.GetFileName(Path.GetDirectoryName(File.ResolveLinkTarget($"/sys/class/block/{device}", true)!.FullName)!);
-        return Directory.Exists($"/sys/block/{device}") ? device : null;
-    }
-
-    /// <summary>The names under which the kernel counts the traffic of a drive.</summary>
-    private static string[] Counters(string? drive)
-    {
-        if (drive is null) return [];
-        // An NVMe drive that several controllers may share can count under its paths only: "nvme0c0n1" for "nvme0n1".
-        if (Regex.Match(drive, @"^(nvme\d+)(n\d+)$") is { Success: true } m && Words(Read($"/sys/block/{drive}/stat")).All(w => w == "0"))
-        {
-            var paths = Directory.EnumerateFileSystemEntries("/sys/block", $"{m.Groups[1].Value}c*{m.Groups[2].Value}").Select(p => Path.GetFileName(p)!).ToArray();
-            if (paths.Length > 0) return paths;
-        }
-        return [drive];
+        return Directory.Exists($"/sys/block/{device}") ? (device, counted ?? device) : null;
     }
 
     public override DiskStats Disk()
@@ -311,13 +302,9 @@ internal sealed class LinuxMachine : Machine
         double read = 0, write = 0;
         if (_drive is not null)
         {
-            var now = (Read: 0.0, Written: 0.0);
-            foreach (string counted in _counters)
-            {
-                var stat = Words(Fast($"/sys/block/{counted}/stat"));
-                now = (now.Read + Number(stat[2]) * 512, now.Written + Number(stat[6]) * 512);
-            }
+            var stat = Words(Fast($"/sys/block/{_counted}/stat"));
             double seconds = _diskClock.Lap();
+            var now = (Read: Number(stat[2]) * 512, Written: Number(stat[6]) * 512);
             if (seconds > 0) (read, write) = (Math.Max(0, now.Read - _sectors.Read) / seconds, Math.Max(0, now.Written - _sectors.Written) / seconds);
             _sectors = now;
         }

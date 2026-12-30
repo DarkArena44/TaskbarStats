@@ -1,0 +1,24 @@
+name: tmp
+on:
+  push:
+    branches: [claude/mac-linux]
+permissions:
+  contents: read
+jobs:
+  dmg:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          mkdir shots; pip3 install --break-system-packages -q dmgbuild==1.6.5
+          curl -sSfLo old.dmg https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg
+          hdiutil attach -nobrowse -readonly -quiet -mountpoint "$PWD/old" old.dmg; ditto old/TaskbarStats.app app/TaskbarStats.app; hdiutil detach -quiet old
+          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats new.dmg; ls -l old.dmg new.dmg
+          open new.dmg; sleep 10; screencapture -x shots/mac-dmg.png
+          osascript -e 'tell application "Finder" to set bounds of front window to {200, 100, 1130, 720}' || true
+          sleep 4; screencapture -x shots/mac-big.png
+      - name: Pictures
+        if: always()
+        run: |
+          (cd shots && zip -qr ../shots.zip *.png)
+          base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64dmg:/'

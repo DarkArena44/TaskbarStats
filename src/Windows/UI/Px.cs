@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace TaskbarStats.UI;
 
 /// <summary>
@@ -8,107 +6,73 @@ namespace TaskbarStats.UI;
 /// Without a drawing surface it only measures.
 /// "pixelsPerDip" is the scale of the screen: text is placed on its whole pixels, or it looks blurred.
 /// </summary>
-public sealed class Px(DrawingContext? dc, double pixelsPerDip)
+public sealed class Px(Canvas? canvas, double pixelsPerDip)
 {
-    static readonly FontFamily Font = new("Segoe UI Variable Text, Segoe UI");
     const double HalfCapHeight = 0.7 / 2;
 
-    public static SolidColorBrush Brush(string hex, double opacity = 1)
-    {
-        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)) { Opacity = opacity };
-        b.Freeze();
-        return b;
-    }
+    public static Brush Brush(string hex, double opacity = 1) => new(Color.Parse(hex), opacity);
 
-    public static Color Hex(string s) => (Color)ColorConverter.ConvertFromString(s);
+    public static Color Hex(string s) => Color.Parse(s);
 
     /// <summary>Vertical gradient in absolute coordinates.</summary>
-    public static Brush Gradient(double y0, double y1, Color c0, Color c1)
-    {
-        var b = new LinearGradientBrush(c0, c1, new Point(0, y0), new Point(0, y1)) { MappingMode = BrushMappingMode.Absolute };
-        b.Freeze();
-        return b;
-    }
+    public static Brush Gradient(double y0, double y1, Color c0, Color c1) => new(c0) { End = c1, Y0 = y0, Y1 = y1, IsGradient = true };
 
-    public static Pen Pen(Brush b, double width, bool round = true)
-    {
-        var cap = round ? PenLineCap.Round : PenLineCap.Flat;
-        var p = new Pen(b, width) { StartLineCap = cap, EndLineCap = cap, LineJoin = PenLineJoin.Round };
-        p.Freeze();
-        return p;
-    }
+    public static Pen Pen(Brush b, double width, bool round = true) => new(b, width, round);
 
     double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
 
-    /// <summary>Ideal keeps the true shape and spacing of the letters, as Windows 11 does in its own windows.</summary>
-    static FormattedText Format(string s, TextStyle st, Brush brush, double pixelsPerDip) =>
-        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Font, FontStyles.Normal, st.Strong ? FontWeights.SemiBold : FontWeights.Normal, FontStretches.Normal),
-            st.Size, brush, null, TextFormattingMode.Ideal, pixelsPerDip);
-
-    /// <summary>Cancels the 0.5 scale of the views, and puts the baseline on a whole pixel.</summary>
-    void DrawAtRealSize(FormattedText ft, double left, double top)
-    {
-        if (dc is null) return;
-        dc.PushTransform(new ScaleTransform(2, 2));
-        dc.DrawText(ft, new Point(Snap(left), Snap(top + ft.Baseline) - ft.Baseline));
-        dc.Pop();
-    }
-
-    public static double Width(string s, TextStyle st) => Format(s, st, Look.White, 1).WidthIncludingTrailingWhitespace * 2;
+    public static double Width(string s, TextStyle st) => Letters.Lay(s, st).Width * 2;
 
     /// <summary>Draws text whose capitals are centred on cy, shortened with "…" to maxWidth. Returns its width.</summary>
     public double Text(string s, double x, double cy, TextStyle st, Brush brush, Align align = Align.Left, double maxWidth = 0)
     {
-        var ft = Format(s, st, brush, pixelsPerDip);
-        if (maxWidth > 0)
-        {
-            ft.MaxTextWidth = maxWidth / 2;
-            ft.MaxLineCount = 1;
-            ft.Trimming = TextTrimming.CharacterEllipsis;
-        }
-        double w = ft.WidthIncludingTrailingWhitespace;
+        var line = Letters.Lay(s, st, Math.Max(0, maxWidth / 2));
+        double w = line.Width;
+        if (canvas is null) return w * 2;
         double left = x / 2 - align switch { Align.Center => w / 2, Align.Right => w, _ => 0 };
-        DrawAtRealSize(ft, left, cy / 2 + HalfCapHeight * st.Size - ft.Baseline);
+        double baseline = Letters.Baseline(st), top = cy / 2 + HalfCapHeight * st.Size - baseline;
+        // Cancels the 0.5 scale of the views, and puts the baseline on a whole pixel.
+        canvas.Zoom(2);
+        canvas.Text(line, Snap(left), Snap(top + baseline) - baseline + baseline, brush);
+        canvas.Pop();
         return w * 2;
     }
 
-    public void Box(double x, double y, double w, double h, double radius, Brush fill) =>
-        dc?.DrawRoundedRectangle(fill, null, new Rect(x, y, w, h), radius, radius);
+    public void Box(double x, double y, double w, double h, double radius, Brush fill) => canvas?.Rectangle(fill, null, x, y, w, h, radius);
 
-    public void Frame(Pen pen, double x, double y, double w, double h, double radius = 0, Brush? fill = null) =>
-        dc?.DrawRoundedRectangle(fill, pen, new Rect(x, y, w, h), radius, radius);
+    public void Frame(Pen pen, double x, double y, double w, double h, double radius = 0, Brush? fill = null) => canvas?.Rectangle(fill, pen, x, y, w, h, radius);
 
-    public void Ellipse(Brush? fill, Pen? pen, double cx, double cy, double rx, double ry) =>
-        dc?.DrawEllipse(fill, pen, new Point(cx, cy), rx, ry);
+    public void Ellipse(Brush? fill, Pen? pen, double cx, double cy, double rx, double ry) => canvas?.Ellipse(fill, pen, cx, cy, rx, ry);
 
-    public void Image(ImageSource image, double x, double y, double w, double h) => dc?.DrawImage(image, new Rect(x, y, w, h));
+    public void Image(Picture image, double x, double y, double w, double h) => canvas?.Image(image, x, y, w, h);
 
     /// <summary>These three last until the matching Pop.</summary>
-    public void Clip(double x, double y, double w, double h, double radius = 0) =>
-        dc?.PushClip(new RectangleGeometry(new Rect(x, y, w, h), radius, radius));
+    public void Clip(double x, double y, double w, double h, double radius = 0) => canvas?.Clip(x, y, w, h, radius);
 
-    public void Move(double x, double y) => dc?.PushTransform(new TranslateTransform(x, y));
+    public void Move(double x, double y) => canvas?.Move(x, y);
 
-    public void Zoom(double scale) => dc?.PushTransform(new ScaleTransform(scale, scale));
+    public void Zoom(double scale) => canvas?.Zoom(scale);
 
-    public void Pop() => dc?.Pop();
+    public void Pop() => canvas?.Pop();
 
     public void Line(Pen pen, params ReadOnlySpan<double> xy)
     {
-        for (int i = 0; i + 3 < xy.Length; i += 2)
-            dc?.DrawLine(pen, new Point(xy[i], xy[i + 1]), new Point(xy[i + 2], xy[i + 3]));
+        for (int i = 0; i + 3 < xy.Length; i += 2) canvas?.Line(pen, xy[i], xy[i + 1], xy[i + 2], xy[i + 3]);
     }
 
     public void Path(Pen pen, string data, double x, double y)
     {
-        Move(x, y);
-        dc?.DrawGeometry(null, pen, Geometry.Parse(data));
-        Pop();
+        if (canvas is null) return;
+        canvas.Move(x, y);
+        Canvas.Parse(data, canvas.Shape());
+        canvas.Draw(null, pen);
+        canvas.Pop();
     }
 
     /// <summary>Ring with round ends. The first segment starts at the top and lies over the next one.</summary>
-    public void Ring(double cx, double cy, double outer, Brush track, params (double Percent, Brush Brush)[] segments)
+    public void Ring(double cx, double cy, double outer, Brush track, params ReadOnlySpan<(double Percent, Brush Brush)> segments)
     {
+        if (canvas is null) return;
         const double thickness = 20;
         double r = outer - thickness / 2;
         Ellipse(null, Pen(track, thickness), cx, cy, r, r);
@@ -119,19 +83,19 @@ public sealed class Px(DrawingContext? dc, double pixelsPerDip)
             return new Point(cx + r * Math.Sin(a), cy - r * Math.Cos(a));
         }
 
-        double end = Math.Min(99.99, segments.Sum(s => s.Percent));
-        foreach (var (percent, brush) in segments.Reverse())
+        double sum = 0;
+        foreach (var segment in segments) sum += segment.Percent;
+        double end = Math.Min(99.99, sum);
+        for (int i = segments.Length - 1; i >= 0; i--)
         {
-            double start = Math.Max(0, end - percent);
+            double start = Math.Max(0, end - segments[i].Percent);
             if (end - start > 0.2)
             {
-                var g = new StreamGeometry();
-                using (var c = g.Open())
-                {
-                    c.BeginFigure(At(start), false, false);
-                    c.ArcTo(At(end), new Size(r, r), 0, end - start > 50, SweepDirection.Clockwise, true, false);
-                }
-                dc?.DrawGeometry(null, Pen(brush, thickness), g);
+                Point from = At(start), to = At(end);
+                var shape = canvas.Shape();
+                shape.Start((float)from.X, (float)from.Y, false);
+                shape.ArcTo((float)to.X, (float)to.Y, (float)r, (float)r, end - start > 50, true);
+                canvas.Draw(null, Pen(segments[i].Brush, thickness));
             }
             end = start;
         }
@@ -140,21 +104,21 @@ public sealed class Px(DrawingContext? dc, double pixelsPerDip)
     /// <summary>History curve, right-aligned. "scale" is the value that reaches full height; negative height draws downwards.</summary>
     public void Chart(IReadOnlyList<double> values, double left, double right, double baseline, double height, double scale, Brush fill, Pen line)
     {
-        if (values.Count < 2) return;
+        if (values.Count < 2 || canvas is null) return;
         double step = (right - left) / (History.Length - 1);
         double x0 = right - (values.Count - 1) * step;
-        Point At(int i) => new(x0 + i * step, baseline - height * Math.Clamp(values[i] / scale, 0, 1));
+        float X(int i) => (float)(x0 + i * step);
+        float Y(int i) => (float)(baseline - height * Math.Clamp(values[i] / scale, 0, 1));
 
-        StreamGeometry Build(bool closed)
-        {
-            var g = new StreamGeometry();
-            using var c = g.Open();
-            c.BeginFigure(closed ? new Point(x0, baseline) : At(0), closed, closed);
-            for (int i = closed ? 0 : 1; i < values.Count; i++) c.LineTo(At(i), true, true);
-            if (closed) c.LineTo(new Point(right, baseline), true, true);
-            return g;
-        }
-        dc?.DrawGeometry(fill, null, Build(true));
-        dc?.DrawGeometry(null, line, Build(false));
+        var shape = canvas.Shape();
+        shape.Start((float)x0, (float)baseline, true);
+        for (int i = 0; i < values.Count; i++) shape.Line(X(i), Y(i));
+        shape.Line((float)right, (float)baseline);
+        canvas.Draw(fill, null);
+
+        shape = canvas.Shape();
+        shape.Start(X(0), Y(0), false);
+        for (int i = 1; i < values.Count; i++) shape.Line(X(i), Y(i));
+        canvas.Draw(null, line);
     }
 }

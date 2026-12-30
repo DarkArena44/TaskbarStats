@@ -1,19 +1,10 @@
-using System.Windows.Automation;
-using System.Windows.Input;
-
 namespace TaskbarStats.UI;
 
-public sealed partial class BarView : FrameworkElement
+public sealed partial class BarView : View
 {
-    public BarView()
-    {
-        Large = false;
-        Cursor = Cursors.Hand;
-    }
+    public BarView() => Large = false;
 
-    void Say(string description) => AutomationProperties.SetName(this, description);
+    public override void MouseUp(Point place) => Click(place);
 
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => Click(e.GetPosition(this));
-
-    protected override void OnRender(DrawingContext dc) => Draw(new Px(dc, VisualTreeHelper.GetDpi(this).PixelsPerDip * Zoom));
+    public override void Paint(Canvas canvas, double dpi) => Draw(new Px(canvas, dpi * Zoom));
 }

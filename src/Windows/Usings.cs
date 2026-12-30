@@ -1,3 +1,1 @@
-global using System.Windows;
-global using System.Windows.Media;
-global using View = System.Windows.FrameworkElement;
+global using ImageSource = TaskbarStats.UI.Picture;

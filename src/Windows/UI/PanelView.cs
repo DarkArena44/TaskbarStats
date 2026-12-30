@@ -1,30 +1,24 @@
-using System.Windows.Automation;
-using System.Windows.Input;
-
 namespace TaskbarStats.UI;
 
-public sealed partial class PanelView : FrameworkElement
+public sealed partial class PanelView : View
 {
-    double ViewHeight => ActualHeight;
+    double _maxHeight = double.PositiveInfinity;
 
-    void Say(string description) => AutomationProperties.SetName(this, description);
+    double ViewHeight => Height;
 
-    protected override Size MeasureOverride(Size available) => Wanted(available);
+    void InvalidateMeasure() => (Width, Height) = Wanted(new Size(PanelWidth / 2, _maxHeight));
 
-    protected override void OnMouseWheel(MouseWheelEventArgs e) => ScrollBy(-e.Delta * 0.8);
-
-    protected override void OnMouseMove(MouseEventArgs e) =>
-        Cursor = Hover(e.GetPosition(this)) ? Cursors.Hand : null;
-
-    protected override void OnMouseLeave(MouseEventArgs e) => Hover(null);
-
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) => Press(e.GetPosition(this));
-
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => Release(e.GetPosition(this));
-
-    protected override void OnRender(DrawingContext dc)
+    public override void Fit(double maxHeight)
     {
-        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        Draw(new Px(dc, dpi), dpi);
+        _maxHeight = maxHeight;
+        InvalidateMeasure();
     }
+
+    public override bool MouseMove(Point? place) => Hover(place);
+
+    public override void MouseDown(Point place) => Press(place);
+
+    public override void MouseUp(Point place) => Release(place);
+
+    public override void Paint(Canvas canvas, double dpi) => Draw(new Px(canvas, dpi), dpi);
 }

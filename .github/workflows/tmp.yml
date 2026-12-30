@@ -1,12 +1,59 @@
 name: tmp
+
 on:
   push:
     branches: [claude/mac-linux]
+
 permissions:
   contents: read
+
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26, macos-latest] } }
-    runs-on: ${{ matrix.os }}
+
+  mac:
+    strategy:
+      fail-fast: false
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: arm64, runner: macos-latest, file: TaskbarStats-macOS.dmg }
+          - { cpu: x64, runner: macos-15-intel, file: TaskbarStats-macOS-Intel.dmg }
+    runs-on: ${{ matrix.runner }}
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
     steps:
-      - run: uname -m; sw_vers
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q dmgbuild==1.6.5
+          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: ./build-mac.sh ${{ matrix.cpu }}
+      - name: Render the panels with sample data
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --selftest selftest.json || { cat selftest.json; exit 1; }
+      - name: Run it at the top of the screen
+        run: tests/live-mac.sh dist/${{ matrix.file }}
+      - name: Update an old version with its button
+        run: |
+          tests/old-version.sh build-mac.sh ${{ matrix.cpu }}
+          tests/update-mac.sh old/dist/${{ matrix.file }} dist/${{ matrix.file }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: |
+            dist/${{ matrix.file }}
+            shots
+            selftest.json
+      - name: Pictures
+        if: always()
+        run: |
+          cp selftest.json shots/ || true
+          (cd shots && zip -qr ../shots.zip *.png *.json)
+          base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64${{ matrix.cpu }}:/'
+

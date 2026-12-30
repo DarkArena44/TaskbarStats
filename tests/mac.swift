@@ -9,9 +9,9 @@ func send(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton) {
     usleep(60_000)
 }
 switch args[1] {
-case "screen": // width, height, and the height that the camera or the menu bar takes
+case "screen": // width, height, and the height that the camera takes
     let s = NSScreen.screens[0]
-    print(Int(s.frame.width), Int(s.frame.height), Int(max(s.safeAreaInsets.top, s.frame.maxY - s.visibleFrame.maxY)))
+    print(Int(s.frame.width), Int(s.frame.height), Int(s.safeAreaInsets.top))
 case "windows": // of this app, or of the one given: x y width height, from the top left corner
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]] where w["kCGWindowOwnerName"] as? String == (args.count > 2 ? args[2] : "TaskbarStats") {
         let b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! CFDictionary)!

@@ -40,8 +40,8 @@ internal static unsafe class Cocoa
 
     // ---- screens ----
 
-    /// <summary>The screen of the strip, and the height that the camera or the menu bar takes at its top.</summary>
-    public static (Area Screen, Area Free, double Edge)? StripScreen()
+    /// <summary>The screen of the strip, and the height that the camera takes at its top: 0 when it is outside the screen.</summary>
+    public static (Area Screen, Area Free, double Camera)? StripScreen()
     {
         nint pool = objc_autoreleasePoolPush();
         try
@@ -52,7 +52,7 @@ internal static unsafe class Cocoa
             {
                 nint screen = Call(screens, "objectAtIndex:", i);
                 Area whole = AreaOf(screen, "frame"), free = AreaOf(screen, "visibleFrame");
-                main ??= (whole, free, whole.Top - free.Top);
+                main ??= (whole, free, 0);
                 // NSEdgeInsets has the same shape: top, left, bottom, right.
                 double camera = SendBool(screen, sel_registerName("respondsToSelector:"), sel_registerName("safeAreaInsets")) != 0 ? AreaOf(screen, "safeAreaInsets").X : 0;
                 if (camera > 0) return (whole, free, camera);
@@ -71,6 +71,7 @@ internal static unsafe class Cocoa
     {
         Call(window, "setCollectionBehavior:", 1 | 1 << 4 | 1 << 6 | 1 << 9 /* all spaces, stationary, out of the window cycle, not over full screen */);
         Call(window, "setHasShadow:", 0);
+        Call(window, "setLevel:", 25 /* NSStatusWindowLevel: over the menu bar, under its open menus */);
     }
 
     // ---- mouse ----

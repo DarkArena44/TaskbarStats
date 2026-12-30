@@ -119,7 +119,7 @@ jobs:
         run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --snapshot shots
       - name: Test the collectors on this machine
         run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --selftest selftest.json || { cat selftest.json; exit 1; }
-      - name: Run it under the menu bar
+      - name: Run it at the top of the screen
         run: tests/live-mac.sh dist/${{ matrix.file }}
       - name: Update an old version with its button
         run: |

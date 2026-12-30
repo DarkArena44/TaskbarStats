@@ -41,7 +41,7 @@ public abstract class PlainWindow : Window
     protected Avalonia.Platform.Screen MainScreen => Screens.Primary ?? Screens.All[0];
 }
 
-/// <summary>The strip: under the camera of a Mac, on the panel at the bottom of a Linux desktop.</summary>
+/// <summary>The strip: at the top of a Mac under its camera, in the menu bar when the screen has no notch, on the panel at the bottom of a Linux desktop.</summary>
 public sealed class BarWindow : PlainWindow
 {
     static readonly string Saved = Path.Combine(App.DataFolder, "position");
@@ -81,7 +81,7 @@ public sealed class BarWindow : PlainWindow
         if (Native == 0 || Mac.Cocoa.StripScreen() is not { } place) return;
         if (!_prepared) Mac.Cocoa.MakeStrip(Native);
         _prepared = true;
-        Mac.Cocoa.MoveTopLeft(Native, Math.Round(place.Screen.X + (place.Screen.Width - View.Width) / 2), place.Screen.Top - place.Edge);
+        Mac.Cocoa.MoveTopLeft(Native, Math.Round(place.Screen.X + (place.Screen.Width - View.Width) / 2), place.Screen.Top - place.Camera);
     }
 
     void FollowPanel()
@@ -194,7 +194,7 @@ public sealed class PopupWindow : PlainWindow
     void PlaceUnder(BarWindow bar, double centre)
     {
         if (Mac.Cocoa.StripScreen() is not { } s) return;
-        double top = s.Screen.Top - s.Edge - bar.View.Height - Gap;
+        double top = Math.Min(s.Screen.Top - s.Camera - bar.View.Height, s.Free.Top) - Gap;
         _view.MaxHeight = Math.Max(100, top - s.Free.Y - Gap);
         _view.Measure(Size.Infinity);
         double width = _view.DesiredSize.Width, left = s.Screen.X + (s.Screen.Width - bar.View.Width) / 2 + centre - width / 2;

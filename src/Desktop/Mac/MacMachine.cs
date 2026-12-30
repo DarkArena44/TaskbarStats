@@ -261,8 +261,8 @@ internal sealed unsafe class MacMachine : Machine
     public override Dictionary<int, (long Down, long Up)> Traffic()
     {
         var next = new Dictionary<int, (long Down, long Up)>();
-        // "Google Chrome H.1234,5678,910,"
-        foreach (string line in Run("/usr/bin/nettop", "-P", "-x", "-L", "1", "-J", "bytes_in,bytes_out").Split('\n'))
+        // "Google Chrome H.1234,5678,910,". Without "-n", it looks up the name of each address, for seconds.
+        foreach (string line in Run("/usr/bin/nettop", "-P", "-x", "-n", "-L", "1", "-J", "bytes_in,bytes_out").Split('\n'))
         {
             var cells = line.Split(',');
             int dot = cells[0].LastIndexOf('.');

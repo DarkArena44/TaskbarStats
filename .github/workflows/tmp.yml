@@ -12,7 +12,6 @@ jobs:
   mac:
     strategy:
       fail-fast: false
-      fail-fast: false
       matrix:
         include:
           - { cpu: arm64, runner: macos-latest, file: TaskbarStats-macOS.dmg }

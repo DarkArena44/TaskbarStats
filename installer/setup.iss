@@ -131,6 +131,13 @@ procedure CurPageChanged(Page: Integer);
 var
   Top: Integer;
 begin
+  if Page = wpSelectDir then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall)
+  else if Page = wpFinished then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish)
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+
   if Page = wpFinished then begin
     Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(20);
     StartNow.Top := Top;

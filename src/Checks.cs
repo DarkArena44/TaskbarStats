@@ -14,6 +14,7 @@ static partial class Checks
     static partial void Prepare(Sampler sampler);
     static partial void PreparePictures();
     static partial void Prepare(View view);
+    static partial void Talk();
 
     public static int TestCollectors(string file)
     {
@@ -27,6 +28,7 @@ static partial class Checks
         using var disk = new FileStream(scratch, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough | FileOptions.DeleteOnClose);
         for (int i = 0; i < 8; i++)
         {
+            if (i == 1) Talk();
             if (i == 3) Download("https://github.com/DarkArena44/TaskbarStats"); // then silent
             disk.Write(new byte[8 << 20]);
             Thread.Sleep(1000);

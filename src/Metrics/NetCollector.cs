@@ -123,6 +123,7 @@ internal sealed class NetCollector : IDisposable
                 : null;
             return new NetStats
             {
+                Name = Hardware.Clean(nic?.Description),
                 UploadRate = up,
                 DownloadRate = down,
                 Online = _connectivity.TakeLast(3).Any(ok => ok), // one lost ping is not an outage

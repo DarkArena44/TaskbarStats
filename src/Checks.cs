@@ -42,6 +42,7 @@ static class Checks
         Check(s.Net.InterfaceUp && s.Net.LocalIp.Contains('.') && s.Net.MacAddress.Length == 17, "network interface");
         Check(s.Net.PublicIp is not null, "public ip");
         Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
+        Check(s.Cpu.Name is not null && s.Ram.Name is not null && s.Disk.Name is not null && s.Net.Name is not null, "hardware names");
         Check(slowest < 300, $"sampling time {slowest:0} ms");
 
         // Addresses stay out of public build logs.
@@ -104,32 +105,32 @@ static class Checks
     static readonly Snapshot Sample = new(
         new CpuStats
         {
-            Total = 12, System = 5, User = 7, Uptime = new TimeSpan(12, 0, 48, 0), FrequencyMHz = 1384,
+            Name = "AMD Ryzen 7 7800X3D", Total = 12, System = 5, User = 7, Uptime = new TimeSpan(12, 0, 48, 0), FrequencyMHz = 1384,
             Cores = [new(23, true), new(23, true), new(17, true), new(9, true), new(16, false), new(7, false), new(4, false), new(0, false)],
             Efficiency = new(17, 1818), Performance = new(7, 949), Load1 = 4.15, Load5 = 2.71, Load15 = 2.01,
             Top = [P("dwm", 53), P("TaskbarStats", 5.5), P("SnippingTool", 4.1), P("claude", 1.1), P("svchost", 1), P("opera", 0.9), P("SearchHost", 0.4), P("explorer", 0.2)],
         },
         new RamStats
         {
-            App = 2.02 * Go, Wired = 1.4 * Go, Compressed = 2.64 * Go, Used = 6.06 * Go, Free = 1.94 * Go, Swap = 1.58 * Go,
+            Name = "32 Go DDR5 6000 MHz", App = 2.02 * Go, Wired = 1.4 * Go, Compressed = 2.64 * Go, Used = 6.06 * Go, Free = 1.94 * Go, Swap = 1.58 * Go,
             PressurePercent = 55, Pressure = MemoryPressure.Warning,
             Top = [P("opera", 615 * Mo), P("dwm", 524 * Mo), P("claude", 472 * Mo), P("opera", 472 * Mo), P("opera", 348 * Mo), P("opera", 283 * Mo), P("opera", 258 * Mo), P("opera", 257 * Mo)],
         },
         new DiskStats
         {
-            Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
+            Name = "Samsung SSD 990 PRO 1TB", Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
             Top = [P("claude", 82e3), P("TaskbarStats", 66e3), P("claude", 49e3)],
         },
         new NetStats
         {
-            UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
+            Name = "Intel Wi-Fi 6E AX210 160MHz", UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
             TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi", InterfaceUp = true,
             MacAddress = "00:00:5e:00:53:01", LocalIp = "192.0.2.10", PublicIp = "2001:db8:1234:5678:9abc:def0:1234:5678", CountryCode = "FR", ProcessRatesAvailable = true,
             Top = [P("TaskbarStats", 0), P("MsMpEng", 0), P("claude", 0), P("claude", 0), P("opera", 0), P("Discord", 0), P("SearchHost", 0), P("explorer", 0)],
         },
         new GpuStats
         {
-            Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, Fps = 60,
+            Name = "NVIDIA GeForce RTX 4070 SUPER", Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, Fps = 60,
             Top = [P("dwm", 27), P("System", 0), P("StartMenuExperienceHost", 0), P("SearchHost", 0), P("ShellExperienceHost", 0), P("Discord", 0), P("opera", 0), P("Widgets", 0)],
         });
 

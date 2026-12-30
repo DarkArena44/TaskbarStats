@@ -6,6 +6,7 @@ internal sealed class CpuCollector
 {
     private const int EntrySize = 48; // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION
     private readonly Pdh _pdh;
+    private readonly string? _name = Hardware.Cpu();
     private readonly Clock _clock = new();
     private readonly Dictionary<int, byte> _classes;
     private (long Idle, long Kernel, long User)[] _previous = [];
@@ -121,6 +122,7 @@ internal sealed class CpuCollector
 
         return new CpuStats
         {
+            Name = _name,
             Total = total,
             System = system,
             User = userPercent,

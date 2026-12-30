@@ -6,6 +6,8 @@ internal sealed class RamCollector : IDisposable
 {
     private nint _lowMemory = Native.CreateMemoryResourceNotification(0); // LowMemoryResourceNotification
 
+    private readonly string? _name = Hardware.Ram();
+
     public RamStats Sample(ProcessTable processes)
     {
         var memory = new Native.MemoryStatusEx { Length = (uint)Marshal.SizeOf<Native.MemoryStatusEx>() };
@@ -27,6 +29,7 @@ internal sealed class RamCollector : IDisposable
 
         return new RamStats
         {
+            Name = _name,
             Used = used,
             App = used - wired - compressed,
             Wired = wired,

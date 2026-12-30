@@ -6,6 +6,8 @@ public sealed record ProcessStat(int Pid, string Name, string? Path, double Valu
 /// <summary>Percentages are 0-100. Null means "this PC does not expose the value".</summary>
 public sealed record CpuStats
 {
+    /// <summary>For the top of the panel, null when unknown.</summary>
+    public string? Name { get; init; }
     public double Total { get; init; }
     public double System { get; init; }
     public double User { get; init; }
@@ -32,6 +34,7 @@ public enum MemoryPressure { Normal, Warning, Critical }
 /// <summary>All sizes in bytes. App + Wired + Compressed = Used; Used + Free = physical total.</summary>
 public sealed record RamStats
 {
+    public string? Name { get; init; }
     public double Used { get; init; }
     public double App { get; init; }
     public double Wired { get; init; }
@@ -48,6 +51,7 @@ public sealed record RamStats
 /// <summary>System drive. Sizes in bytes, rates in bytes per second.</summary>
 public sealed record DiskStats
 {
+    public string? Name { get; init; }
     public double Free { get; init; }
     public double Used { get; init; }
     public double ReadRate { get; init; }
@@ -64,6 +68,7 @@ public sealed record DiskStats
 
 public sealed record NetStats
 {
+    public string? Name { get; init; }
     public double UploadRate { get; init; }
     public double DownloadRate { get; init; }
     public bool Online { get; init; }
@@ -93,6 +98,7 @@ public sealed record NetStats
 
 public sealed record GpuStats
 {
+    public string? Name { get; init; }
     public double Load { get; init; }
     public double VideoDecodeLoad { get; init; }
     /// <summary>Bytes of GPU memory in use (dedicated + shared).</summary>

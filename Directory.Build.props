@@ -2,7 +2,7 @@
 
   <!-- Shared by the app and its installer. A higher version in main is released on its own. -->
   <PropertyGroup>
-    <Version>1.4.1</Version>
+    <Version>1.5.0</Version>
   </PropertyGroup>
 
 </Project>

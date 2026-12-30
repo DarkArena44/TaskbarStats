@@ -7,7 +7,7 @@ internal sealed class GpuCollector
     private Adapter? _adapter;
     private long _nextLook;
 
-    private sealed record Adapter(string Luid, double Dedicated, double Shared);
+    private sealed record Adapter(string? Name, string Luid, double Dedicated, double Shared);
 
     public GpuCollector(Pdh pdh) => _pdh = pdh;
 
@@ -28,7 +28,7 @@ internal sealed class GpuCollector
             bool software = (*(uint*)(description + 304) & 2) != 0;
             double dedicated = *(ulong*)(description + 272);
             if (!ok || software || dedicated <= (best?.Dedicated ?? -1)) continue;
-            best = new Adapter($"luid_0x{*(uint*)(description + 300):X8}_0x{*(uint*)(description + 296):X8}", dedicated, *(ulong*)(description + 288));
+            best = new Adapter(Hardware.Clean(new string((char*)description, 0, 128).Split('\0')[0]), $"luid_0x{*(uint*)(description + 300):X8}_0x{*(uint*)(description + 296):X8}", dedicated, *(ulong*)(description + 288));
         }
         ((delegate* unmanaged[Stdcall]<nint, uint>)(*(nint**)factory)[2])(factory);
         return best;
@@ -73,6 +73,7 @@ internal sealed class GpuCollector
 
         return new GpuStats
         {
+            Name = _adapter?.Name,
             Load = Math.Min(100, engines.Values.Select(e => e.Load).DefaultIfEmpty().Max()),
             VideoDecodeLoad = Math.Min(100, engines.Values.Where(e => e.Decode).Select(e => e.Load).DefaultIfEmpty().Max()),
             MemoryUsed = used,

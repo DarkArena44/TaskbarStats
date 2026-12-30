@@ -15,6 +15,7 @@ internal sealed class DiskCollector : IDisposable
     private readonly string _root = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
     private readonly Pdh _pdh;
     private readonly SafeFileHandle _volume;
+    private readonly string? _name;
     private readonly Clock _clock = new();
     private readonly Timer _timer;
     private (long Read, long Written)? _previous;
@@ -24,6 +25,8 @@ internal sealed class DiskCollector : IDisposable
     {
         _pdh = pdh;
         _volume = Open(@"\\.\" + _root.TrimEnd('\\'));
+        var model = new byte[1024];
+        if (Control(_volume, QueryProperty, new byte[12], model)) _name = Hardware.Disk(model); // StorageDeviceProperty = 0
         _timer = new Timer(_ => ReadSmart(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30));
     }
 
@@ -60,6 +63,7 @@ internal sealed class DiskCollector : IDisposable
         var smart = _smart;
         return new DiskStats
         {
+            Name = _name,
             Free = free,
             Used = drive.TotalSize - free,
             ReadRate = readRate,

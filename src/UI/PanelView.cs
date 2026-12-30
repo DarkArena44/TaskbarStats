@@ -79,12 +79,26 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     void Header(Px p)
     {
-        p.Text(Title, 20, 43, Theme.Title, Theme.White);
+        double start = 20 + p.Text(Title, 20, 43, Theme.Title, Theme.White) + 20;
         string label = actions.UpdateLabel();
         double width = Px.Width(label, Theme.Text) + 32;
         _update = new Rect(Right - width, 22, width, 42);
         Button(p, _update, label);
+
+        // The hardware, on the line of the title. Without room for it all, the brand goes first.
+        if (Part is not { } part) return;
+        double room = _update.Left - 16 - start;
+        if (Px.Width(part, Theme.Caption) > room)
+            foreach (var brand in (string[])["AMD ", "Intel ", "NVIDIA "])
+                if (part.StartsWith(brand, StringComparison.OrdinalIgnoreCase)) part = part[brand.Length..];
+        p.Text(part, start, 49, Theme.Caption, Theme.Sub, maxWidth: room);
     }
+
+    string? Part => kind switch
+    {
+        PanelKind.Cpu => _data?.Cpu.Name, PanelKind.Ram => _data?.Ram.Name, PanelKind.Disk => _data?.Disk.Name,
+        PanelKind.Net => _data?.Net.Name, _ => _data?.Gpu.Name,
+    };
 
     string Title => kind switch
     {

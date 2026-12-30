@@ -41,6 +41,9 @@ internal static class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
 
+    [DllImport("kernel32.dll")]
+    public static extern uint GetSystemFirmwareTable(uint provider, uint table, [Out] byte[]? buffer, uint size);
+
     [DllImport("psapi.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetPerformanceInfo(out PerformanceInformation info, uint size);

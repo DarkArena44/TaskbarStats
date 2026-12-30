@@ -1,27 +1,23 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 
 namespace TaskbarStats.Metrics;
 
-/// <summary>Speeds, connection and addresses. Wi-Fi names and the traffic of each process depend on the system.</summary>
+/// <summary>A network adapter. Its name and model are those shown by the system.</summary>
+internal sealed record Adapter(string Id, uint Index, string InterfaceName, string? Model, string Mac, string Ip, bool IsWifi);
+
+/// <summary>Speeds, connection and addresses. How to read them depends on the system.</summary>
 internal sealed partial class NetCollector : IDisposable
 {
-    private static readonly IPAddress PingTarget = IPAddress.Parse("1.1.1.1");
-
     private readonly object _lock = new();
-    private readonly CancellationTokenSource _stop = new();
-    private readonly SemaphoreSlim _refreshIp = new(0);
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly AutoResetEvent _refreshIp = new(true);
     private readonly Clock _clock = new();
     private readonly Clock _processClock = new();
 
-    private NetworkInterface? _nic;
-    private long _nicFound;
+    private Adapter? _adapter;
+    private long _adapterFound;
     private volatile bool _networkChanged = true;
-    private string? _interfaceId;
+    private string? _adapterId;
     private (long Sent, long Received) _previous;
     private double _totalUpload, _totalDownload;
     private string? _ssid;
@@ -34,47 +30,43 @@ internal sealed partial class NetCollector : IDisposable
 
     private Dictionary<int, (long Down, long Up)> _traffic = [];
     private readonly Queue<(double Seconds, Dictionary<int, (long Down, long Up)> Traffic)> _recentTraffic = new();
-    private volatile bool _tracing;
+    private ProcessStat[] _top = [];
+    private volatile bool _tracing, _stopped;
 
     public NetCollector()
     {
-        var token = _stop.Token;
-        // A kept connection would still leave by the old network after a VPN starts.
-        _http.DefaultRequestHeaders.ConnectionClose = true;
-        NetworkChange.NetworkAddressChanged += OnNetworkChanged;
-        _ = Task.Run(() => PingLoop(token));
-        _ = Task.Run(() => PublicIpLoop(token));
+        WatchNetwork();
+        Start(PingLoop);
         StartTrace();
     }
+
+    private static void Start(ThreadStart loop) => new Thread(loop, 256 << 10) { IsBackground = true }.Start();
 
     public void ResetTotals()
     {
         lock (_lock) _totalUpload = _totalDownload = 0;
     }
 
-    public void RefreshPublicIp() => _refreshIp.Release();
+    public void RefreshPublicIp() => _refreshIp.Set();
 
-    public NetStats Sample(ProcessTable processes)
+    /// <summary>With details: the programs too.</summary>
+    public NetStats Sample(ProcessTable processes, bool details)
     {
-        if (_networkChanged || Stopwatch.GetElapsedTime(_nicFound).TotalSeconds >= 10)
+        if (_networkChanged || Stopwatch.GetElapsedTime(_adapterFound).TotalSeconds >= 10)
         {
             // Listing the adapters is slow; reading the counters of one adapter is not.
             _networkChanged = false;
-            _nicFound = Stopwatch.GetTimestamp();
-            _nic = ActiveInterface();
+            _adapterFound = Stopwatch.GetTimestamp();
+            _adapter = ActiveAdapter();
         }
-        var nic = _nic;
-        double seconds = 0;
+        var adapter = _adapter;
         double up = 0, down = 0;
         string? name = null;
-        string interfaceName = "–", mac = "–", ip = "–";
 
-        if (nic != null)
+        if (adapter is not null && ReadCounters(adapter) is { } now)
         {
-            var statistics = nic.GetIPStatistics();
-            seconds = _clock.Lap();
-            var now = (Sent: statistics.BytesSent, Received: statistics.BytesReceived);
-            bool changed = nic.Id != _interfaceId;
+            double seconds = _clock.Lap();
+            bool changed = adapter.Id != _adapterId;
             if (!changed && seconds > 0)
             {
                 long sent = Math.Max(0, now.Sent - _previous.Sent);
@@ -89,90 +81,78 @@ internal sealed partial class NetCollector : IDisposable
             }
             _previous = now;
 
-            interfaceName = InterfaceName(nic);
-            var bytes = nic.GetPhysicalAddress().GetAddressBytes();
-            if (bytes.Length > 0) mac = string.Join(':', bytes.Select(b => b.ToString("x2")));
-            ip = nic.GetIPProperties().UnicastAddresses
-                .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString() ?? "–";
-
-            if (IsWifi(nic))
+            if (adapter.IsWifi)
             {
                 // Asked rarely: Windows shows the location indicator on each query.
                 if (changed || Stopwatch.GetElapsedTime(_ssidRead).TotalSeconds >= 10)
                 {
                     _ssidRead = Stopwatch.GetTimestamp();
-                    _ssid = ReadSsid(nic);
+                    _ssid = ReadSsid(adapter);
                 }
                 name = _ssid;
             }
-            else name = Model(nic);
+            else name = adapter.Model;
         }
-        _interfaceId = nic?.Id;
+        _adapterId = adapter?.Id;
 
-        var top = DrainTraffic(processes);
+        if (details) Tops(processes);
         lock (_lock)
         {
-            double? jitter = _latencies.Count > 1
-                ? _latencies.Zip(_latencies.Skip(1), (a, b) => Math.Abs(b - a)).Average()
-                : null;
+            double? jitter = null;
+            if (_latencies.Count > 1)
+            {
+                double sum = 0, last = double.NaN;
+                foreach (double latency in _latencies)
+                {
+                    if (!double.IsNaN(last)) sum += Math.Abs(latency - last);
+                    last = latency;
+                }
+                jitter = sum / (_latencies.Count - 1);
+            }
+            var connectivity = _connectivity.ToArray();
             return new NetStats
             {
-                Name = nic is null ? null : Model(nic),
+                Name = adapter?.Model,
                 UploadRate = up,
                 DownloadRate = down,
-                Online = _connectivity.TakeLast(3).Any(ok => ok), // one lost ping is not an outage
+                Online = connectivity.AsSpan(Math.Max(0, connectivity.Length - 3)).Contains(true), // one lost ping is not an outage
                 LatencyMs = _latency,
                 JitterMs = jitter,
-                Connectivity = _connectivity.ToArray(),
+                Connectivity = connectivity,
                 TotalUpload = _totalUpload,
                 TotalDownload = _totalDownload,
                 NetworkName = name,
-                InterfaceName = interfaceName,
-                InterfaceUp = nic != null,
-                MacAddress = mac,
-                LocalIp = ip,
+                InterfaceName = adapter?.InterfaceName ?? "–",
+                InterfaceUp = adapter is not null,
+                MacAddress = adapter?.Mac ?? "–",
+                LocalIp = adapter?.Ip ?? "–",
                 PublicIp = _publicIp,
                 CountryCode = _country,
                 ProcessRatesAvailable = _tracing || !TrafficNeedsRights,
-                Top = top,
+                Top = _top,
             };
         }
     }
 
-    private void OnNetworkChanged(object? sender, EventArgs e)
+    public ProcessStat[] Tops(ProcessTable processes) => _top = DrainTraffic(processes);
+
+    private void OnNetworkChanged()
     {
         _networkChanged = true;
         lock (_lock) _publicIp = _country = null;
-        _refreshIp.Release();
+        _refreshIp.Set();
     }
 
-    /// <summary>The adapter Windows uses to reach the Internet.</summary>
-    private static NetworkInterface? ActiveInterface()
+    /// <summary>One ping a second, and now and then the public address.</summary>
+    private void PingLoop()
     {
-        IPAddress? local = null;
-        try
-        {
-            // Connecting a UDP socket sends nothing: it only asks Windows for the route.
-            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            socket.Connect(PingTarget, 53);
-            local = (socket.LocalEndPoint as IPEndPoint)?.Address;
-        }
-        catch (SocketException) { /* no route: offline */ }
-
-        var up = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .ToList();
-        return up.FirstOrDefault(n => n.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(local)))
-            ?? up.FirstOrDefault(n => n.GetIPProperties().GatewayAddresses.Count > 0);
-    }
-
-    private async Task PingLoop(CancellationToken token)
-    {
-        while (!token.IsCancellationRequested)
+        long askAt = 0;
+        Thread? asking = null;
+        bool ok = false;
+        while (!_stopped)
         {
             long start = Stopwatch.GetTimestamp();
-            double? latency = await PingLatency() ?? await TcpLatency();
-
+            double? latency = PingLatency() ?? TcpLatency();
             lock (_lock)
             {
                 _latency = latency;
@@ -182,78 +162,73 @@ internal sealed partial class NetCollector : IDisposable
                 if (_latencies.Count > 10) _latencies.Dequeue();
             }
 
-            var wait = TimeSpan.FromSeconds(1) - Stopwatch.GetElapsedTime(start);
-            try { await Task.Delay(wait > TimeSpan.Zero ? wait : TimeSpan.Zero, token); }
-            catch (OperationCanceledException) { return; }
-        }
-    }
-
-    /// <summary>Some networks drop ping: the time of a TCP connection is close enough.</summary>
-    private static async Task<double?> TcpLatency()
-    {
-        using var timeout = new CancellationTokenSource(1000);
-        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        long start = Stopwatch.GetTimestamp();
-        try
-        {
-            await socket.ConnectAsync(PingTarget, 443, timeout.Token);
-            return Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        }
-        catch (Exception e) when (e is SocketException or OperationCanceledException) { return null; }
-    }
-
-    private async Task PublicIpLoop(CancellationToken token)
-    {
-        while (!token.IsCancellationRequested)
-        {
-            // One change of network raises several events: wait for it to settle, then ask once.
-            try { await Task.Delay(1500, token); }
-            catch (OperationCanceledException) { return; }
-            while (_refreshIp.Wait(0)) { }
-            bool ok = false;
-            try
+            long now = Environment.TickCount64;
+            if (asking is { IsAlive: false })
             {
-                string body = await _http.GetStringAsync("https://www.cloudflare.com/cdn-cgi/trace", token);
-                string? ip = null, country = null;
-                foreach (string line in body.Split('\n', StringSplitOptions.TrimEntries))
-                {
-                    if (line.StartsWith("ip=") && IPAddress.TryParse(line[3..], out var parsed)) ip = parsed.ToString();
-                    else if (line.StartsWith("loc=") && line.Length == 6 && char.IsAsciiLetterUpper(line[4]) && char.IsAsciiLetterUpper(line[5]))
-                        country = line[4..];
-                }
-                if (ip != null)
-                {
-                    lock (_lock) (_publicIp, _country) = (ip, country);
-                    ok = true;
-                }
+                asking = null;
+                askAt = now + (Volatile.Read(ref ok) ? 30 * 60_000 : 30_000);
             }
-            catch (Exception e) { Trace.WriteLine($"Public IP: {e.Message}"); }
+            // One change of network raises several events: wait for it to settle, then ask once.
+            if (_refreshIp.WaitOne(0)) askAt = now + 1500;
+            if (asking is null && now >= askAt) asking = Background.Run(() => Volatile.Write(ref ok, ReadPublicIp()));
 
-            try { await _refreshIp.WaitAsync(ok ? TimeSpan.FromMinutes(30) : TimeSpan.FromSeconds(30), token); }
-            catch (OperationCanceledException) { return; }
+            int wait = 1000 - (int)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            if (wait > 0) Thread.Sleep(wait);
+        }
+    }
+
+    private bool ReadPublicIp()
+    {
+        string? ip = null, country = null;
+        foreach (string line in (Fetch("https://www.cloudflare.com/cdn-cgi/trace") ?? "").Split('\n', StringSplitOptions.TrimEntries))
+        {
+            if (line.StartsWith("ip=", StringComparison.Ordinal) && IPAddress.TryParse(line.AsSpan(3), out var parsed)) ip = parsed.ToString();
+            else if (line.StartsWith("loc=", StringComparison.Ordinal) && line.Length == 6 && char.IsAsciiLetterUpper(line[4]) && char.IsAsciiLetterUpper(line[5]))
+                country = line[4..];
+        }
+        if (ip is null) return false;
+        lock (_lock) (_publicIp, _country) = (ip, country);
+        return true;
+    }
+
+    private void CountTraffic(int pid, long size, bool sent)
+    {
+        lock (_lock)
+        {
+            var total = _traffic.GetValueOrDefault(pid);
+            _traffic[pid] = sent ? (total.Down, total.Up + size) : (total.Down + size, total.Up);
         }
     }
 
     private ProcessStat[] DrainTraffic(ProcessTable processes)
     {
-        Dictionary<int, (long Down, long Up)> traffic;
-        lock (_lock)
-        {
-            traffic = _traffic;
-            _traffic = [];
-        }
         double lap = _processClock.Lap();
         if (!_tracing || lap <= 0)
         {
             _recentTraffic.Clear();
             return [];
         }
+        Dictionary<int, (long Down, long Up)> traffic;
+        lock (_lock)
+        {
+            traffic = _traffic;
+            _traffic = [];
+        }
         // Over ten seconds: most programs are silent in any given second, and the list would be empty.
         _recentTraffic.Enqueue((lap, traffic));
-        while (_recentTraffic.Count > 10) _recentTraffic.Dequeue();
-        double seconds = _recentTraffic.Sum(x => x.Seconds);
-        traffic = _recentTraffic.SelectMany(x => x.Traffic).GroupBy(x => x.Key)
-            .ToDictionary(x => x.Key, x => (x.Sum(t => t.Value.Down), x.Sum(t => t.Value.Up)));
+        double seconds = 0;
+        foreach (var part in _recentTraffic) seconds += part.Seconds;
+        while (_recentTraffic.Count > 1 && seconds > 10.5) seconds -= _recentTraffic.Dequeue().Seconds;
+        if (_recentTraffic.Count > 1)
+        {
+            traffic = [];
+            foreach (var part in _recentTraffic)
+                foreach (var (pid, t) in part.Traffic)
+                {
+                    var total = traffic.GetValueOrDefault(pid);
+                    traffic[pid] = (total.Down + t.Down, total.Up + t.Up);
+                }
+        }
         return processes.Top(8,
             p => traffic.GetValueOrDefault(p.Pid).Down / seconds,
             p => traffic.GetValueOrDefault(p.Pid).Up / seconds,
@@ -262,9 +237,7 @@ internal sealed partial class NetCollector : IDisposable
 
     public void Dispose()
     {
-        NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
-        _stop.Cancel();
+        _stopped = true;
         StopTrace();
-        _http.Dispose();
     }
 }

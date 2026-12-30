@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using TaskbarStats.Metrics;
 using TaskbarStats.UI;
 
@@ -21,10 +22,9 @@ static partial class Checks
         bool traffic = false;
         string scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskbarStats.test");
         using var disk = new FileStream(scratch, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough | FileOptions.DeleteOnClose);
-        using var http = new System.Net.Http.HttpClient();
         for (int i = 0; i < 8; i++)
         {
-            if (i == 3) _ = http.GetStringAsync("https://github.com/DarkArena44/TaskbarStats").Result; // then silent
+            if (i == 3) Download("https://github.com/DarkArena44/TaskbarStats"); // then silent
             disk.Write(new byte[8 << 20]);
             Thread.Sleep(1000);
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -58,9 +58,21 @@ static partial class Checks
 
         // Addresses stay out of public build logs.
         var shown = s with { Net = s.Net with { PublicIp = s.Net.PublicIp is null ? null : "ok", MacAddress = "ok", LocalIp = "ok" } };
-        var options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-        File.WriteAllText(file, JsonSerializer.Serialize(new { failures, slowest, shown }, options));
+        var context = new Json(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        File.WriteAllText(file, JsonSerializer.Serialize(new Report(failures, slowest, shown), context.Report));
         return failures.Count;
+    }
+
+    internal sealed record Report(List<string> failures, double slowest, Snapshot shown);
+
+    [JsonSerializable(typeof(Report))]
+    sealed partial class Json : JsonSerializerContext;
+
+    static void Download(string address)
+    {
+        using var web = Web.Get(address, 30);
+        var buffer = new byte[1 << 16];
+        while (web.Read(buffer) > 0) { }
     }
 
     public static int RenderPanels(string folder)

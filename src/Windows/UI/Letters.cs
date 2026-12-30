@@ -23,6 +23,8 @@ public sealed class Line
 {
     public readonly List<Run> Runs = [];
     public double Width, Size;
+    /// <summary>For an opaque background: the red, green and blue parts of the pixels have their own places.</summary>
+    public bool ClearType;
 }
 
 /// <summary>A font in one weight.</summary>
@@ -30,7 +32,7 @@ public sealed unsafe class Face
 {
     public readonly nint Pointer;
     readonly ushort _unitsPerEm;
-    readonly double _baseline;
+    readonly double _baseline, _height;
     readonly Dictionary<char, (ushort Glyph, ushort Advance)> _letters = [];
 
     public Face(nint face)
@@ -41,7 +43,19 @@ public sealed unsafe class Face
         ((delegate* unmanaged<nint, ushort*, void>)Com.Method(face, 8))(face, metrics);
         _unitsPerEm = metrics[0];
         _baseline = (metrics[1] + (short)metrics[3] * 0.5) / metrics[0];
+        _height = (metrics[1] + metrics[2] + (short)metrics[3]) / (double)metrics[0];
+        void* table, context;
+        uint size;
+        int exists;
+        if (((delegate* unmanaged<nint, uint, void**, uint*, void**, int*, int>)Com.Method(face, 12))(face, 0x534F5047 /* GPOS */, &table, &size, &context, &exists) < 0 || exists == 0) return;
+        IsShaped = true;
+        ((delegate* unmanaged<nint, void*, void>)Com.Method(face, 13))(face, context);
     }
+
+    /// <summary>The font moves some letters closer to each other.</summary>
+    public readonly bool IsShaped;
+
+    public double LineHeight(double size) => Letters.Rounded(size * _height);
 
     public double Baseline(double size) => Letters.Rounded(size * _baseline);
 
@@ -85,6 +99,8 @@ public static unsafe class Letters
     static readonly nint Factory = CreateFactory();
     static readonly string Family = "Segoe UI";
     static readonly Face Normal, Strong;
+    static readonly bool HasClearType;
+    static readonly int Geometry;
     static readonly nint Parameters;
     static readonly (byte A, byte B)[] Gamma = new (byte, byte)[256];
     static int _gamma = -1;
@@ -109,8 +125,27 @@ public static unsafe class Letters
         Normal = Find(fonts, index, 400);
         Strong = Find(fonts, index, 600);
         Com.Release(fonts);
+        int smoothing = 0, kind = 1;
+        Win32.SystemParametersInfoW(0x4A /* SPI_GETFONTSMOOTHING */, 0, &smoothing, 0);
+        Win32.SystemParametersInfoW(0x200A /* SPI_GETFONTSMOOTHINGTYPE */, 0, &kind, 0);
+        HasClearType = smoothing != 0 && kind == 2;
         Com.Check(((delegate* unmanaged<nint, nint*, int>)Com.Method(Factory, 10))(Factory, &parameters));
         Parameters = parameters;
+        Geometry = ((delegate* unmanaged<nint, int>)Com.Method(parameters, 6))(parameters);
+    }
+
+    /// <summary>The font of the menus of Windows, in the usual weight.</summary>
+    public static Face Other(string family)
+    {
+        nint fonts;
+        uint index = 0;
+        int exists = 0;
+        Com.Check(((delegate* unmanaged<nint, nint*, int, int>)Com.Method(Factory, 3))(Factory, &fonts, 0));
+        fixed (char* name = family)
+            ((delegate* unmanaged<nint, char*, uint*, int*, int>)Com.Method(fonts, 5))(fonts, name, &index, &exists);
+        var face = exists == 0 ? Normal : Find(fonts, index, 400);
+        Com.Release(fonts);
+        return face;
     }
 
     static nint CreateFactory()
@@ -146,14 +181,15 @@ public static unsafe class Letters
     // ---- lines ----
 
     /// <summary>With maxWidth, a text that is too long ends with "…".</summary>
-    public static Line Lay(string s, TextStyle st, double maxWidth = 0)
+    public static Line Lay(string s, TextStyle st, double maxWidth = 0) => Lay(s, st, maxWidth, Of(st), Family);
+
+    public static Line Lay(string s, TextStyle st, double maxWidth, Face face, string family)
     {
-        var face = Of(st);
         int limit = maxWidth > 0 ? Math.Max(1, (int)Math.Floor(maxWidth * Ideal)) : int.MaxValue;
-        if (Simple(s, st, face, limit) is { } simple) return simple;
+        if (!face.IsShaped && Simple(s, st, face, limit) is { } simple) return simple;
 
         var line = new Line { Size = st.Size };
-        Shape(line, s, st);
+        Shape(line, s, st, family);
         int width = Measure(line);
         if (width > limit)
         {
@@ -210,6 +246,8 @@ public static unsafe class Letters
                 run.Advances[i] = Thousandths(advance, line.Size);
                 width += advance;
             }
+            if (run.Offsets is { } offsets)
+                for (int i = 0; i < offsets.Length; i++) offsets[i] = Thousandths((int)(offsets[i] * Ideal), line.Size);
         }
         return width;
     }
@@ -247,12 +285,12 @@ public static unsafe class Letters
     static readonly Dictionary<nint, Face> Others = [];
     static Line? _target;
 
-    static void Shape(Line line, string s, TextStyle st)
+    static void Shape(Line line, string s, TextStyle st, string familyName)
     {
         nint format = 0, layout = 0;
         try
         {
-            fixed (char* family = Family, text = s, locale = "")
+            fixed (char* family = familyName, text = s, locale = "")
             {
                 Com.Check(((delegate* unmanaged<nint, char*, nint, int, int, int, float, char*, nint*, int>)Com.Method(Factory, 15))
                     (Factory, family, 0, st.Strong ? 600 : 400, 0, 5, (float)st.Size, locale, &format));
@@ -302,8 +340,11 @@ public static unsafe class Letters
     [UnmanagedCallersOnly]
     static int QueryInterface(nint self, Guid* id, nint* result)
     {
-        *result = self;
-        return 0;
+        // Only what the table has: IUnknown, IDWritePixelSnapping and IDWriteTextRenderer.
+        bool known = *id == new Guid("00000000-0000-0000-C000-000000000046") || *id == new Guid("eaf3a2da-ecf4-4d24-b644-b34f6842024b")
+            || *id == new Guid("ef8a8135-5cc6-45fe-8825-c5a0724eb819");
+        *result = known ? self : 0;
+        return known ? 0 : unchecked((int)0x80004002); // E_NOINTERFACE
     }
 
     [UnmanagedCallersOnly] static uint Count(nint self) => 1;
@@ -360,11 +401,11 @@ public static unsafe class Letters
             double start = ToReal(run.Start) + x;
             if ((run.Level & 1) != 0)
                 foreach (float advance in run.Advances) start += advance;
-            Draw(target, run, line.Size, (float)start, (float)y, place, color);
+            Draw(target, run, line.Size, (float)start, (float)y, place, color, line.ClearType && HasClearType);
         }
     }
 
-    static void Draw(Surface target, Run run, double size, float x, float y, Place place, uint color)
+    static void Draw(Surface target, Run run, double size, float x, float y, Place place, uint color, bool clearType)
     {
         if (color >> 24 == 0) return;
         // The same steps in 32 bits as WPF, because their rounding shows.
@@ -377,6 +418,7 @@ public static unsafe class Letters
         nint analysis = 0;
         int left, top, right, bottom, width, height;
         bool smooth;
+        float blue;
         fixed (ushort* glyphs = run.Glyphs)
         fixed (float* advances = run.Advances, offsets = run.Offsets)
         {
@@ -406,6 +448,7 @@ public static unsafe class Letters
             (left, top, right, bottom) = (bounds[0] * 3, bounds[1], bounds[2] * 3, bounds[3]);
             float gamma, contrast, level;
             if (((delegate* unmanaged<nint, nint, float*, float*, float*, int>)Com.Method(analysis, 5))(analysis, Parameters, &gamma, &contrast, &level) < 0) return;
+            blue = level * (float)(1.0 / 3) * (Geometry == 2 /* BGR */ ? -1 : 1);
             SetGamma(gamma < 1 || !OnScreen ? 0 : Math.Min(12, (int)((gamma - 1f) * 10f)));
             if (kind == 1) ApplyContrast(contrast, width * height);
             else
@@ -421,7 +464,7 @@ public static unsafe class Letters
         var (x0, x1) = Pixels(l * ratioX + shiftX, r * ratioX + shiftX, target.X, target.X + target.Width);
         var (y0, y1) = Pixels(top * ratioY + shiftY, bottom * ratioY + shiftY, target.Y, target.Y + target.Height);
         if (x0 >= x1) return;
-        if (ratioX == 1 && ratioY == 1)
+        if (ratioX == 1 && ratioY == 1 && !(clearType && !(Geometry == 1 && MathF.Abs(blue - 1f / 3) < 1e-6f)))
         {
             float offset = -3 * shiftX - left + 1;
             int first = (int)MathF.Floor(offset), fraction = (int)MathF.Floor((offset - first) * 0x10000), row = -(int)shiftY - top;
@@ -435,7 +478,13 @@ public static unsafe class Letters
                 for (int px = x0; px < x1; px++, s += 3)
                 {
                     int a0 = (uint)s < (uint)width ? alphas[s] : 0, a1 = (uint)(s + 1) < (uint)width ? alphas[s + 1] : 0;
-                    Blend((uint)(a0 + ((a1 - a0) * fraction >> 16)), color, ref pixels[px]);
+                    int green = a0 + ((a1 - a0) * fraction >> 16);
+                    if (!clearType) Blend((uint)green, color, ref pixels[px]);
+                    else
+                    {
+                        int before = (uint)(s - 1) < (uint)width ? alphas[s - 1] : 0, after = (uint)(s + 2) < (uint)width ? alphas[s + 2] : 0;
+                        Blend((uint)(before + ((a0 - before) * fraction >> 16)), (uint)green, (uint)(a1 + ((after - a1) * fraction >> 16)), color, ref pixels[px]);
+                    }
                 }
             }
             return;
@@ -447,6 +496,7 @@ public static unsafe class Letters
         float back = 1f / (ratioX * ratioY), toX = ratioY * back * 3, toY = ratioX * back;
         float fromX = -shiftX * ratioY * back * 3 + -(float)left, fromY = -(ratioX * shiftY) * back + -(float)top;
         int stepS = (int)(toX * 0x10000), stepT = (int)(toY * 0x10000);
+        int shift = (int)(toX * (blue * 0x10000));
         int startS = (int)(fromX * 0x10000 + toX * 0x8000) - 0x8000, startT = (int)(fromY * 0x10000 + toY * 0x8000) - 0x8000;
         for (int py = y0; py < y1; py++)
         {
@@ -454,11 +504,18 @@ public static unsafe class Letters
             uint* pixels = target.Row(py);
             for (int px = x0; px < x1; px++)
             {
-                int s = (px - target.X) * stepS + startS, i = s >> 16, rs = s & 0xffff;
+                int s = (px - target.X) * stepS + startS;
+                if (clearType) Blend(Mix(s - shift), Mix(s), Mix(s + shift), color, ref pixels[px]);
+                else Blend(Mix(s), color, ref pixels[px]);
+            }
+
+            uint Mix(int s)
+            {
+                int i = s >> 16, rs = s & 0xffff;
                 int a = At(i, it), b = At(i + 1, it), c = At(i, it + 1), d = At(i + 1, it + 1);
                 a += (b - a) * rs >> 16;
                 c += (d - c) * rs >> 16;
-                Blend((uint)(a + ((c - a) * rt >> 16)), color, ref pixels[px]);
+                return (uint)(a + ((c - a) * rt >> 16));
             }
         }
 
@@ -542,6 +599,27 @@ public static unsafe class Letters
             | (((d >> 16) & 255) * rest >> 8) + (r * alpha >> 8) << 16
             | (((d >> 8) & 255) * rest >> 8) + (g * alpha >> 8) << 8
             | ((d & 255) * rest >> 8) + (b * alpha >> 8);
+    }
+
+    /// <summary>The colour must be opaque.</summary>
+    static void Blend(uint alphaR, uint alphaG, uint alphaB, uint color, ref uint pixel)
+    {
+        if ((alphaR | alphaG | alphaB) == 0) return;
+        if ((alphaR & alphaG & alphaB) == 255)
+        {
+            pixel = color;
+            return;
+        }
+        uint d = pixel, r = Part(alphaR, 16), g = Part(alphaG, 8), b = Part(alphaB, 0), a = alphaG * 255 >> 8;
+        pixel = (((d >> 24) * (255 - a) >> 8) + a) << 24 | r << 16 | g << 8 | b;
+
+        uint Part(uint alpha, int shift)
+        {
+            uint c = (color >> shift) & 255;
+            var (f1, f2) = Gamma[alpha * 255 >> 8];
+            alpha = f1 + (f2 * c >> 8);
+            return (((d >> shift) & 255) * (255 - alpha) >> 8) + (c * alpha >> 8);
+        }
     }
 
     [DllImport("dwrite.dll")]

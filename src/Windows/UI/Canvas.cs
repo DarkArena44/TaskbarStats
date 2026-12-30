@@ -170,7 +170,96 @@ public sealed unsafe class Canvas : IDisposable
     public void Text(Line line, double x, double baseline, Brush brush) =>
         Letters.Draw(_target, line, x, baseline, _place, Raster.Solid(brush.Color, brush.Opacity));
 
+    /// <summary>Fills a rectangle with black that fades away from a line or a point.</summary>
+    public void Shade(ReadOnlySpan<byte> alphas, ReadOnlySpan<float> places, double x, double y, double w, double h, double fromX, double fromY, double reachX, double reachY)
+    {
+        _shape.Clear();
+        _shape.Rectangle((float)x, (float)y, (float)x + (float)w, (float)y + (float)h, 0);
+        _raster.Fill(_target, _shape, _place, false, 0, new Fade(alphas, places, Local, _target, (float)fromX, (float)fromY, (float)reachX, (float)reachY));
+    }
+
     // ---- colours that change ----
+
+    /// <summary>One of the two distances is 0: the shade follows one direction. Otherwise it goes around a point.</summary>
+    sealed class Fade : ISource
+    {
+        readonly uint[] _texels;
+        readonly bool _round;
+        readonly int _left, _top, _stepX, _stepY, _start;
+        readonly float _scale, _shiftX, _shiftY;
+
+        public Fade(ReadOnlySpan<byte> alphas, ReadOnlySpan<float> places, Place place, Surface target, float fromX, float fromY, float reachX, float reachY)
+        {
+            (_left, _top, _round) = (target.X, target.Y, reachX != 0 && reachY != 0);
+            float distance = Math.Abs(reachX != 0 ? reachX : reachY) * place.Scale;
+            int first = _round ? 0 : 1, count = 1;
+            while (count < (int)distance + 1 + first) count <<= 1;
+            int span = count - 1 - first;
+            _texels = new uint[count];
+            _texels[0] = (uint)alphas[0] << 24;
+            Table(alphas, places, _texels.AsSpan(first, span));
+            _texels[count - 1] = (uint)alphas[^1] << 24;
+            float x = fromX * place.Scale + place.X, y = fromY * place.Scale + place.Y;
+            if (_round)
+            {
+                _scale = span / distance;
+                (_shiftX, _shiftY) = ((0.5f - x) * _scale, (0.5f - y) * _scale);
+                return;
+            }
+            float wayX = reachX * place.Scale, wayY = reachY * place.Scale, much = span / (wayX * wayX + wayY * wayY);
+            float dx = wayX * much, dy = wayY * much, shift = 1 - (x * wayX + y * wayY) * much + (dx + dy) * 0.5f - 0.5f;
+            (_stepX, _stepY, _start) = (Fixed(dx), Fixed(dy), Fixed(shift));
+        }
+
+        static int Fixed(float v) => (int)MathF.Floor(v * 65536f + 0.5f);
+
+        /// <summary>An entry of the table that sees several colours holds their average.</summary>
+        static void Table(ReadOnlySpan<byte> alphas, ReadOnlySpan<float> places, Span<uint> texels)
+        {
+            float width = 1f / texels.Length;
+            float Place(ReadOnlySpan<float> all, int stop) => stop < 0 ? 0 : all[stop];
+            float Mix(ReadOnlySpan<byte> values, ReadOnlySpan<float> all, int stop, float at)
+            {
+                float from = Place(all, stop - 1), right = (at - from) / (all[stop] - from), left = 1f - right;
+                return values[Math.Max(0, stop - 1)] / 255f * left + values[stop] / 255f * right;
+            }
+            int stop = 0;
+            for (int i = 0; i < texels.Length; i++)
+            {
+                float alpha = 0;
+                if (i < (int)(places[stop] * texels.Length)) alpha = Mix(alphas, places, stop, i * width + width / 2f);
+                else
+                    while (true)
+                    {
+                        float from = Math.Max(i * width, Place(places, stop - 1)), to = Math.Min((i + 1) * width, places[stop]), part = to - from;
+                        if (part > 1e-6f) alpha += Mix(alphas, places, stop, from + part / 2f) * (part * texels.Length);
+                        if (stop == places.Length - 1 || places[stop] >= (i + 1) * width) break;
+                        stop++;
+                    }
+                texels[i] = (uint)MathF.Floor(alpha * 255f + 0.5f) << 24;
+            }
+        }
+
+        public void Row(int x, int y, Span<uint> colors)
+        {
+            for (int i = 0; i < colors.Length; i++)
+            {
+                int px = x + i - _left, py = y - _top, at;
+                if (_round)
+                {
+                    float dx = px * _scale + _shiftX, dy = py * _scale + _shiftY;
+                    at = (int)MathF.Round(Math.Min(MathF.Sqrt(dx * dx + dy * dy) - 0.5f, 32767) * 65536f);
+                }
+                else at = px * _stepX + py * _stepY + _start;
+                int texel = at >> 16;
+                uint w = (uint)(at >> 8) & 255;
+                if (texel < 0) (texel, w) = (0, 0);
+                else if (texel >= _texels.Length - 1) (texel, w) = (_texels.Length - 1, 0);
+                uint a = _texels[texel] >> 24, b = w == 0 ? 0 : _texels[texel + 1] >> 24;
+                colors[i] = (a * (256 - w) + b * w + 0x80) >> 8 << 24;
+            }
+        }
+    }
 
     sealed class Gradient : ISource
     {

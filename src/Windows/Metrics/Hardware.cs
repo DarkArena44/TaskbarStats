@@ -1,21 +1,21 @@
 using System.Text;
-using Microsoft.Win32;
 
 namespace TaskbarStats.Metrics;
 
 internal static partial class Hardware
 {
     public static string? Cpu() =>
-        Clean(Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString", null) as string);
+        Clean(Registry.Text(Registry.LocalMachine, @"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString"));
 
     /// <summary>For example "32 Go DDR5 6000 MHz", from the table the motherboard gives to Windows.</summary>
-    public static string? Ram()
+    public static unsafe string? Ram()
     {
         const uint Smbios = 0x52534D42; // 'RSMB'
         uint size = Native.GetSystemFirmwareTable(Smbios, 0, null, 0);
         if (size == 0) return null;
         var table = new byte[size];
-        return Native.GetSystemFirmwareTable(Smbios, 0, table, size) == size ? DescribeRam(table) : null;
+        fixed (byte* t = table)
+            return Native.GetSystemFirmwareTable(Smbios, 0, t, size) == size ? DescribeRam(table) : null;
     }
 
     public static string? DescribeRam(byte[] table)

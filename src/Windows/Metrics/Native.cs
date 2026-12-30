@@ -1,18 +1,13 @@
 using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 // Never load a Windows DLL from the folder of the exe: it may be Downloads.
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
-// Fields are filled by native code.
-#pragma warning disable CS0649, CS0169
-
 namespace TaskbarStats.Metrics;
 
-internal static class Native
+internal static unsafe class Native
 {
     public const int StatusInfoLengthMismatch = unchecked((int)0xC0000004);
-    public const uint PdhMoreData = 0x800007D2;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct MemoryStatusEx
@@ -30,95 +25,90 @@ internal static class Native
         public uint HandleCount, ProcessCount, ThreadCount;
     }
 
-    [DllImport("ntdll.dll")]
-    public static extern int NtQuerySystemInformation(int infoClass, nint buffer, int length, out int returnLength);
+    [DllImport("ntdll.dll")] public static extern int NtQuerySystemInformation(int infoClass, void* buffer, int length, int* returnLength);
+    [DllImport("kernel32.dll")] public static extern int GetLogicalProcessorInformationEx(int relationship, void* buffer, uint* length);
+    [DllImport("kernel32.dll")] public static extern int GlobalMemoryStatusEx(MemoryStatusEx* status);
+    [DllImport("kernel32.dll")] public static extern uint GetSystemFirmwareTable(uint provider, uint table, void* buffer, uint size);
+    [DllImport("psapi.dll")] public static extern int GetPerformanceInfo(PerformanceInformation* info, uint size);
+    [DllImport("kernel32.dll")] public static extern nint CreateMemoryResourceNotification(int type);
+    [DllImport("kernel32.dll")] public static extern int QueryMemoryResourceNotification(nint handle, int* state);
+    [DllImport("kernel32.dll")] public static extern int GetProcessTimes(nint process, long* created, long* ended, long* kernel, long* user);
+    [DllImport("kernel32.dll")] public static extern int IsProcessCritical(nint process, int* critical);
+    [DllImport("kernel32.dll")] public static extern int TerminateProcess(nint process, int exitCode);
+    [DllImport("kernel32.dll")] public static extern nint OpenProcess(uint access, int inherit, int pid);
+    [DllImport("kernel32.dll")] public static extern int QueryFullProcessImageNameW(nint process, uint flags, char* name, uint* size);
+    [DllImport("kernel32.dll")] public static extern int CloseHandle(nint handle);
+    [DllImport("kernel32.dll")] public static extern void* VirtualAlloc(void* address, nuint size, uint kind, uint protection);
+    [DllImport("kernel32.dll")] public static extern int VirtualFree(void* address, nuint size, uint kind);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern nint CreateFileW(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+    [DllImport("kernel32.dll")] public static extern int DeviceIoControl(nint device, uint code, void* input, int inputSize, void* output, int outputSize, int* returned, nint overlapped);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetDiskFreeSpaceExW(string folder, ulong* available, ulong* total, ulong* free);
+    [DllImport("pdh.dll")] public static extern uint PdhOpenQueryW(char* dataSource, nint userData, nint* query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)] public static extern uint PdhAddEnglishCounterW(nint query, string path, nint userData, nint* counter);
+    [DllImport("pdh.dll")] public static extern uint PdhCollectQueryData(nint query);
+    [DllImport("pdh.dll")] public static extern uint PdhGetFormattedCounterArrayW(nint counter, uint format, uint* bufferSize, uint* count, void* buffer);
+    [DllImport("pdh.dll")] public static extern uint PdhCloseQuery(nint query);
+    [DllImport("wlanapi.dll")] public static extern uint WlanOpenHandle(uint clientVersion, nint reserved, uint* negotiated, nint* handle);
+    [DllImport("wlanapi.dll")] public static extern uint WlanQueryInterface(nint handle, Guid* iface, int opCode, nint reserved, uint* dataSize, byte** data, nint opcodeValueType);
+    [DllImport("wlanapi.dll")] public static extern void WlanFreeMemory(void* memory);
+    [DllImport("wlanapi.dll")] public static extern uint WlanCloseHandle(nint handle, nint reserved);
+    [DllImport("dxgi.dll")] public static extern int CreateDXGIFactory1(Guid* iid, nint* factory);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetCompositionTimingInfo(nint window, byte* info);
 
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GetLogicalProcessorInformationEx(int relationship, nint buffer, ref uint length);
+    [DllImport("iphlpapi.dll")] public static extern int GetBestInterfaceEx(byte* address, uint* index);
+    [DllImport("iphlpapi.dll")] public static extern uint GetAdaptersAddresses(uint family, uint flags, nint reserved, byte* buffer, uint* size);
+    [DllImport("iphlpapi.dll")] public static extern uint GetIfEntry2(byte* row);
+    [DllImport("iphlpapi.dll")] public static extern uint NotifyUnicastIpAddressChange(ushort family, delegate* unmanaged<nint, nint, int, void> callback, nint context, byte now, nint* handle);
+    [DllImport("iphlpapi.dll")] public static extern nint IcmpCreateFile();
+    [DllImport("iphlpapi.dll")] public static extern uint IcmpSendEcho(nint handle, uint address, void* data, ushort size, void* options, void* reply, uint replySize, uint timeout);
 
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
+    [DllImport("ws2_32.dll")] public static extern int WSAStartup(ushort version, void* data);
+    [DllImport("ws2_32.dll")] public static extern nint socket(int family, int type, int protocol);
+    [DllImport("ws2_32.dll")] public static extern int ioctlsocket(nint socket, int command, uint* value);
+    [DllImport("ws2_32.dll")] public static extern int connect(nint socket, byte* address, int size);
+    [DllImport("ws2_32.dll")] public static extern int select(int count, void* read, void* write, void* errors, int* timeout);
+    [DllImport("ws2_32.dll")] public static extern int closesocket(nint socket);
 
-    [DllImport("kernel32.dll")]
-    public static extern uint GetSystemFirmwareTable(uint provider, uint table, [Out] byte[]? buffer, uint size);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] public static extern int RegGetValueW(nint key, string path, string name, uint kinds, uint* kind, void* data, uint* size);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] public static extern int RegSetKeyValueW(nint key, string path, string name, uint kind, char* data, uint size);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] public static extern int RegDeleteKeyValueW(nint key, string path, string name);
+    [DllImport("advapi32.dll")] public static extern uint StartTraceW(ulong* handle, char* name, void* properties);
+    [DllImport("advapi32.dll")] public static extern uint ControlTraceW(ulong handle, char* name, void* properties, uint code);
+    [DllImport("advapi32.dll")] public static extern uint EnableTraceEx2(ulong handle, Guid* provider, uint code, byte level, ulong any, ulong all, uint timeout, nint parameters);
+    [DllImport("advapi32.dll")] public static extern ulong OpenTraceW(void* file);
+    [DllImport("advapi32.dll")] public static extern uint ProcessTrace(ulong* handles, uint count, nint start, nint end);
+    [DllImport("advapi32.dll")] public static extern uint CloseTrace(ulong handle);
+    [DllImport("shell32.dll")] public static extern int IsUserAnAdmin();
+}
 
-    [DllImport("psapi.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GetPerformanceInfo(out PerformanceInformation info, uint size);
+/// <summary>The registry, where a missing value is null.</summary>
+internal static unsafe class Registry
+{
+    public static readonly nint CurrentUser = unchecked((int)0x80000001), LocalMachine = unchecked((int)0x80000002);
 
-    [DllImport("kernel32.dll")]
-    public static extern nint CreateMemoryResourceNotification(int type);
+    public static string? Text(nint root, string key, string name)
+    {
+        uint size = 0;
+        if (Native.RegGetValueW(root, key, name, 0x2 /* RRF_RT_REG_SZ */, null, null, &size) != 0) return null;
+        var text = new char[size / 2 + 1];
+        size = (uint)text.Length * 2;
+        fixed (char* p = text) return Native.RegGetValueW(root, key, name, 0x2, null, p, &size) == 0 ? new string(p) : null;
+    }
 
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool QueryMemoryResourceNotification(nint handle, [MarshalAs(UnmanagedType.Bool)] out bool state);
+    public static uint? Number(nint root, string key, string name)
+    {
+        uint value, size = 4;
+        return Native.RegGetValueW(root, key, name, 0x10 /* RRF_RT_REG_DWORD */, null, &value, &size) == 0 ? value : null;
+    }
 
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GetProcessTimes(nint process, out long created, out long ended, out long kernel, out long user);
+    public static void Set(nint root, string key, string name, string text)
+    {
+        fixed (char* p = text)
+        {
+            int error = Native.RegSetKeyValueW(root, key, name, 1 /* REG_SZ */, p, (uint)(text.Length + 1) * 2);
+            if (error != 0) throw new IOException($"Registry: {error}");
+        }
+    }
 
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool IsProcessCritical(nint process, [MarshalAs(UnmanagedType.Bool)] out bool critical);
-
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool TerminateProcess(nint process, int exitCode);
-
-    [DllImport("kernel32.dll")]
-    public static extern nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool QueryFullProcessImageNameW(nint process, uint flags, [Out] char[] name, ref uint size);
-
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool CloseHandle(nint handle);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    public static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security,
-        uint disposition, uint flags, nint template);
-
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool DeviceIoControl(SafeFileHandle device, uint code, byte[]? input, int inputSize,
-        [Out] byte[] output, int outputSize, out int returned, nint overlapped);
-
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    public static extern uint PdhOpenQueryW(string? dataSource, nint userData, out nint query);
-
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    public static extern uint PdhAddEnglishCounterW(nint query, string path, nint userData, out nint counter);
-
-    [DllImport("pdh.dll")]
-    public static extern uint PdhCollectQueryData(nint query);
-
-    [DllImport("pdh.dll")]
-    public static extern uint PdhGetFormattedCounterArrayW(nint counter, uint format, ref uint bufferSize, out uint count, nint buffer);
-
-    [DllImport("pdh.dll")]
-    public static extern uint PdhCloseQuery(nint query);
-
-    [DllImport("wlanapi.dll")]
-    public static extern uint WlanOpenHandle(uint clientVersion, nint reserved, out uint negotiated, out nint handle);
-
-    [DllImport("wlanapi.dll")]
-    public static extern uint WlanQueryInterface(nint handle, ref Guid iface, int opCode, nint reserved,
-        out uint dataSize, out nint data, nint opcodeValueType);
-
-    [DllImport("wlanapi.dll")]
-    public static extern void WlanFreeMemory(nint memory);
-
-    [DllImport("wlanapi.dll")]
-    public static extern uint WlanCloseHandle(nint handle, nint reserved);
-
-    [DllImport("dxgi.dll")]
-    public static extern int CreateDXGIFactory1(ref Guid iid, out nint factory);
-
-    // DWM_TIMING_INFO is passed as raw bytes (Pack = 1, 292 bytes).
-    [DllImport("dwmapi.dll")]
-    public static extern int DwmGetCompositionTimingInfo(nint window, [In, Out] byte[] info);
+    public static void Remove(nint root, string key, string name) => _ = Native.RegDeleteKeyValueW(root, key, name);
 }

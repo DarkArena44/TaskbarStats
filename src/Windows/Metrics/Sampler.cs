@@ -5,7 +5,7 @@ namespace TaskbarStats.Metrics;
 public sealed class Sampler : IDisposable
 {
     private readonly object _lock = new();
-    private readonly Pdh _pdh = new();
+    private readonly Pdh _often = new(), _seldom = new();
     private readonly ProcessTable _processes = new();
     private readonly CpuCollector _cpu;
     private readonly RamCollector _ram = new();
@@ -18,32 +18,63 @@ public sealed class Sampler : IDisposable
     private DiskStats _lastDisk = new();
     private NetStats _lastNet = new();
     private GpuStats _lastGpu = new();
+    private int _samples;
+    private long _detailed;
     private bool _disposed;
+
+    /// <summary>A panel is open. Otherwise what only a panel shows is read every five seconds.</summary>
+    public volatile bool IsWatched;
 
     public Sampler()
     {
-        _cpu = new CpuCollector(_pdh);
-        _disk = new DiskCollector(_pdh);
-        _gpu = new GpuCollector(_pdh);
+        _cpu = new CpuCollector(_seldom);
+        _disk = new DiskCollector(_often);
+        _gpu = new GpuCollector(_often);
     }
 
+    /// <summary>Once a second.</summary>
     public Snapshot Sample()
     {
         lock (_lock)
         {
-            if (!_disposed)
-            {
-                try { _processes.Update(); }
-                catch (Exception e) { Trace.WriteLine($"Processes: {e}"); }
-                _pdh.Collect();
-                Try(() => _cpu.Sample(_processes), ref _lastCpu);
-                Try(() => _ram.Sample(_processes), ref _lastRam);
-                Try(() => _disk.Sample(_processes), ref _lastDisk);
-                Try(() => _net.Sample(_processes), ref _lastNet);
-                Try(() => _gpu.Sample(_processes), ref _lastGpu);
-            }
-            return new Snapshot(_lastCpu, _lastRam, _lastDisk, _lastNet, _lastGpu);
+            if (_disposed) return Last;
+            bool details = IsWatched || ++_samples <= 3 || Stopwatch.GetElapsedTime(_detailed).TotalSeconds > 4.5;
+            if (details) ReadDetails();
+            _often.Collect();
+            Try(() => _cpu.Sample(_processes, details), ref _lastCpu);
+            Try(() => _ram.Sample(_processes, details), ref _lastRam);
+            Try(() => _disk.Sample(_processes, details), ref _lastDisk);
+            Try(() => _net.Sample(_processes, details), ref _lastNet);
+            Try(() => _gpu.Sample(_processes, details), ref _lastGpu);
+            return Last;
         }
+    }
+
+    /// <summary>For a panel that opens: programs and frequencies of this instant, with the rest of the last second.</summary>
+    public Snapshot Refresh()
+    {
+        lock (_lock)
+        {
+            // Speeds need some time between two readings.
+            if (_disposed || Stopwatch.GetElapsedTime(_detailed).TotalSeconds < 0.5) return Last;
+            ReadDetails();
+            Try(() => _cpu.Refresh(_lastCpu, _processes), ref _lastCpu);
+            Try(() => _lastRam with { Top = _ram.Tops(_processes) }, ref _lastRam);
+            Try(() => _lastDisk with { Top = _disk.Tops(_processes) }, ref _lastDisk);
+            Try(() => _lastNet with { Top = _net.Tops(_processes) }, ref _lastNet);
+            Try(() => _lastGpu with { Top = _gpu.Tops(_processes) }, ref _lastGpu);
+            return Last;
+        }
+    }
+
+    private Snapshot Last => new(_lastCpu, _lastRam, _lastDisk, _lastNet, _lastGpu);
+
+    private void ReadDetails()
+    {
+        _detailed = Stopwatch.GetTimestamp();
+        try { _processes.Update(); }
+        catch (Exception e) { Trace.WriteLine($"Processes: {e}"); }
+        _seldom.Collect();
     }
 
     /// <summary>A failed metric shows zeros instead of stopping the others or freezing on old values.</summary>
@@ -70,8 +101,8 @@ public sealed class Sampler : IDisposable
             _net.Dispose();
             _disk.Dispose();
             _ram.Dispose();
-            _pdh.Dispose();
-            _processes.Dispose();
+            _often.Dispose();
+            _seldom.Dispose();
         }
     }
 }

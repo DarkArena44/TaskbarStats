@@ -1,51 +1,58 @@
 using System.Diagnostics;
-using System.IO;
-using Microsoft.Win32.SafeHandles;
 
 namespace TaskbarStats.Metrics;
 
-internal sealed class DiskCollector : IDisposable
+internal sealed unsafe class DiskCollector : IDisposable
 {
     private const uint DiskPerformance = 0x70020;
     private const uint GetDeviceNumber = 0x2D1080;
     private const uint QueryProperty = 0x2D1400;
+    private const nint Invalid = -1;
 
     private sealed record Smart(double? Temperature, double? Health, double? Read, double? Written);
 
     private readonly string _root = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
     private readonly Pdh _pdh;
-    private readonly SafeFileHandle _volume;
+    private Pdh.Counter? _reads, _writes;
+    private readonly nint _volume;
     private readonly string? _name;
     private readonly Clock _clock = new();
-    private readonly Timer _timer;
     private (long Read, long Written)? _previous;
     private volatile Smart? _smart;
+    private Thread? _reading;
+    private long _nextSmart;
+    private ProcessStat[] _top = [];
 
     public DiskCollector(Pdh pdh)
     {
         _pdh = pdh;
         _volume = Open(@"\\.\" + _root.TrimEnd('\\'));
         var model = new byte[1024];
-        if (Control(_volume, QueryProperty, new byte[12], model)) _name = Hardware.Disk(model); // StorageDeviceProperty = 0
-        _timer = new Timer(_ => ReadSmart(), null, TimeSpan.Zero, TimeSpan.FromSeconds(30));
+        fixed (byte* m = model)
+        {
+            var query = stackalloc byte[12]; // StorageDeviceProperty = 0
+            if (Control(_volume, QueryProperty, query, 12, m, model.Length)) _name = Hardware.Disk(model);
+        }
     }
 
     // Access 0 is enough for these queries and needs no admin rights.
-    private static SafeFileHandle Open(string path) => Native.CreateFileW(path, 0, 3, 0, 3, 0, 0);
+    private static nint Open(string path) => Native.CreateFileW(path, 0, 3, 0, 3, 0, 0);
 
-    private static bool Control(SafeFileHandle device, uint code, byte[]? input, byte[] output) =>
-        !device.IsInvalid && Native.DeviceIoControl(device, code, input, input?.Length ?? 0, output, output.Length, out _, 0);
-
-    public DiskStats Sample(ProcessTable processes)
+    private static bool Control(nint device, uint code, void* input, int inputSize, void* output, int size)
     {
-        var drive = new DriveInfo(_root);
-        double free = drive.TotalFreeSpace;
+        int returned;
+        return device != Invalid && Native.DeviceIoControl(device, code, input, inputSize, output, size, &returned, 0) != 0;
+    }
+
+    public DiskStats Sample(ProcessTable processes, bool details)
+    {
+        ulong available, size, free;
+        if (Native.GetDiskFreeSpaceExW(_root, &available, &size, &free) == 0) throw new IOException("GetDiskFreeSpaceEx failed");
 
         double readRate = 0, writeRate = 0;
-        var buffer = new byte[256];
+        var buffer = stackalloc long[32];
         (long Read, long Written)? counters = null;
-        if (Control(_volume, DiskPerformance, null, buffer))
-            counters = (BitConverter.ToInt64(buffer, 0), BitConverter.ToInt64(buffer, 8));
+        if (Control(_volume, DiskPerformance, null, 0, buffer, 256)) counters = (buffer[0], buffer[1]);
         double seconds = _clock.Lap();
         if (counters is { } now && _previous is { } before && seconds > 0)
         {
@@ -56,75 +63,84 @@ internal sealed class DiskCollector : IDisposable
         if (counters is null)
         {
             string volume = $@"\LogicalDisk({_root.TrimEnd('\\')})\Disk ";
-            readRate = _pdh.Read(volume + "Read Bytes/sec").Select(x => x.Value).FirstOrDefault();
-            writeRate = _pdh.Read(volume + "Write Bytes/sec").Select(x => x.Value).FirstOrDefault();
+            readRate = (_reads ??= _pdh.Add(volume + "Read Bytes/sec")).First() ?? 0;
+            writeRate = (_writes ??= _pdh.Add(volume + "Write Bytes/sec")).First() ?? 0;
         }
+
+        if (Environment.TickCount64 >= _nextSmart && _reading is not { IsAlive: true })
+        {
+            _nextSmart = Environment.TickCount64 + 30_000;
+            _reading = Background.Run(ReadSmart); // a drive can take its time
+        }
+        if (details) Tops(processes);
 
         var smart = _smart;
         return new DiskStats
         {
             Name = _name,
             Free = free,
-            Used = drive.TotalSize - free,
+            Used = size - (double)free,
             ReadRate = readRate,
             WriteRate = writeRate,
             TotalRead = smart?.Read,
             TotalWritten = smart?.Written,
             TemperatureC = smart?.Temperature,
             HealthPercent = smart?.Health,
-            Top = processes.Top(5, p => p.ReadRate, p => p.WriteRate, skipIdle: true),
+            Top = _top,
         };
     }
 
+    public ProcessStat[] Tops(ProcessTable processes) => _top = processes.Top(5, p => p.ReadRate, p => p.WriteRate, skipIdle: true);
+
     private void ReadSmart()
     {
+        var number = stackalloc int[3];
+        if (!Control(_volume, GetDeviceNumber, null, 0, number, 12)) return;
+        nint disk = Open($@"\\.\PhysicalDrive{number[1]}");
+        if (disk == Invalid) return;
         try
         {
-            var number = new byte[12];
-            if (!Control(_volume, GetDeviceNumber, null, number)) return;
-            using var disk = Open($@"\\.\PhysicalDrive{BitConverter.ToInt32(number, 4)}");
             _smart = ReadNvme(disk)
                 ?? (_smart?.Read is not null ? _smart : new Smart(ReadTemperature(disk), null, null, null));
         }
-        catch (Exception e) { Trace.WriteLine($"SMART: {e.Message}"); }
+        finally { Native.CloseHandle(disk); }
     }
 
-    private static Smart? ReadNvme(SafeFileHandle disk)
+    private static Smart? ReadNvme(nint disk)
     {
         // STORAGE_PROPERTY_QUERY header (8), STORAGE_PROTOCOL_SPECIFIC_DATA (40), log page (512).
-        var buffer = new byte[8 + 40 + 512];
-        void Set(int offset, int value) => BitConverter.GetBytes(value).CopyTo(buffer, offset);
-        Set(0, 50);   // StorageDeviceProtocolSpecificProperty
-        Set(8, 3);    // ProtocolTypeNvme
-        Set(12, 2);   // NVMeDataTypeLogPage
-        Set(16, 2);   // health information log
-        Set(24, 40);  // ProtocolDataOffset
-        Set(28, 512); // ProtocolDataLength
-        if (!Control(disk, QueryProperty, buffer, buffer)) return null;
-        int data = 8 + BitConverter.ToInt32(buffer, 24);
-        if (data < 48 || data + 512 > buffer.Length) return null;
+        const int size = 8 + 40 + 512;
+        var buffer = stackalloc byte[size];
+        new Span<byte>(buffer, size).Clear();
+        *(int*)buffer = 50;          // StorageDeviceProtocolSpecificProperty
+        *(int*)(buffer + 8) = 3;     // ProtocolTypeNvme
+        *(int*)(buffer + 12) = 2;    // NVMeDataTypeLogPage
+        *(int*)(buffer + 16) = 2;    // health information log
+        *(int*)(buffer + 24) = 40;   // ProtocolDataOffset
+        *(int*)(buffer + 28) = 512;  // ProtocolDataLength
+        if (!Control(disk, QueryProperty, buffer, size, buffer, size)) return null;
+        int offset = 8 + *(int*)(buffer + 24);
+        if (offset < 48 || offset + 512 > size) return null;
 
-        int kelvin = BitConverter.ToUInt16(buffer, data + 1);
-        double Bytes(int offset) =>
-            (BitConverter.ToUInt64(buffer, data + offset) + BitConverter.ToUInt64(buffer, data + offset + 8) * 18446744073709551616.0) * 512000;
-        return new Smart(kelvin > 0 ? kelvin - 273 : null, Math.Max(0, 100 - buffer[data + 5]), Bytes(32), Bytes(48));
+        byte* data = buffer + offset;
+        int kelvin = *(ushort*)(data + 1);
+        static double Bytes(byte* p) => (*(ulong*)p + *(ulong*)(p + 8) * 18446744073709551616.0) * 512000;
+        return new Smart(kelvin > 0 ? kelvin - 273 : null, Math.Max(0, 100 - data[5]), Bytes(data + 32), Bytes(data + 48));
     }
 
-    private static double? ReadTemperature(SafeFileHandle disk)
+    private static double? ReadTemperature(nint disk)
     {
-        var query = new byte[12];
-        BitConverter.GetBytes(52).CopyTo(query, 0); // StorageDeviceTemperatureProperty
-        var result = new byte[512];
+        var query = stackalloc int[3] { 52, 0, 0 }; // StorageDeviceTemperatureProperty
+        var result = stackalloc byte[512];
         // STORAGE_TEMPERATURE_DATA_DESCRIPTOR: InfoCount 12, first entry 24 (Index, Temperature).
-        if (!Control(disk, QueryProperty, query, result) || BitConverter.ToUInt16(result, 12) == 0) return null;
-        short celsius = BitConverter.ToInt16(result, 26);
+        if (!Control(disk, QueryProperty, query, 12, result, 512) || *(ushort*)(result + 12) == 0) return null;
+        short celsius = *(short*)(result + 26);
         return celsius is > 0 and < 200 ? celsius : null;
     }
 
     public void Dispose()
     {
-        using var done = new ManualResetEvent(false);
-        if (_timer.Dispose(done)) done.WaitOne(2000);
-        _volume.Dispose();
+        _reading?.Join(2000);
+        if (_volume != Invalid) Native.CloseHandle(_volume);
     }
 }

@@ -1,8 +1,5 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
-using System.Net;
-using System.Net.Http;
+using TaskbarStats.UI;
 
 namespace TaskbarStats;
 
@@ -15,75 +12,73 @@ public sealed partial class Updater
     const string Releases = "https://github.com/DarkArena44/TaskbarStats/releases";
 #endif
 
-    readonly HttpClient _http = new();
-    bool _busy;
+    volatile bool _busy;
+    string _said = "MAJ";
 
     /// <summary>What the button says.</summary>
     public string Label { get; private set; } = "MAJ";
     public event Action? Changed;
 
-    public async void Run()
+    public void Run()
     {
         if (_busy) return;
         _busy = true;
-        try
+        Background.Run(() =>
         {
-            Say("Recherche…");
-            string? result = await Update();
-            if (result is not null)
+            try
             {
-                Say(result);
-                await Task.Delay(4000);
-                Say("MAJ");
+                Say("Recherche…");
+                string? result = Update();
+                if (result is not null)
+                {
+                    Say(result);
+                    Thread.Sleep(4000);
+                    Say("MAJ");
+                }
+                else Say("Réessayer"); // it is installed and this copy still runs
             }
-            else Say("Réessayer"); // it is installed and this copy still runs
-        }
-        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or Win32Exception or UnauthorizedAccessException)
-        {
-            Trace.WriteLine(e);
-            Say("Réessayer");
-        }
-        finally { _busy = false; }
+            catch (Exception e)
+            {
+                Trace.WriteLine(e);
+                Say("Réessayer");
+            }
+            finally { _busy = false; }
+        });
     }
 
-    async Task<string?> Update()
+    string? Update()
     {
         // This address leads to the page of the latest release, whose name ends with the version.
         string tag;
-        using (var page = await _http.GetAsync(Releases + "/latest", HttpCompletionOption.ResponseHeadersRead))
+        using (var page = Web.Get(Releases + "/latest", 100))
         {
-            page.EnsureSuccessStatusCode();
-            tag = page.RequestMessage!.RequestUri!.Segments[^1];
+            if (page.Status != 200) throw new IOException($"Status {page.Status}");
+            tag = page.Address[(page.Address.LastIndexOf('/') + 1)..];
         }
         if (!Version.TryParse(tag.TrimStart('v'), out var latest)) throw new IOException($"Unknown version {tag}");
         var current = typeof(Updater).Assembly.GetName().Version!;
         if (latest <= new Version(current.Major, current.Minor, current.Build)) return "À jour";
 
-        using var response = await _http.GetAsync($"{Releases}/download/{tag}/{Installer}", HttpCompletionOption.ResponseHeadersRead);
-        if (response.StatusCode == HttpStatusCode.NotFound) return "Bientôt prête"; // GitHub is still building it
-        response.EnsureSuccessStatusCode();
+        using var file = Web.Get($"{Releases}/download/{tag}/{Installer}", 30);
+        if (file.Status == 404) return "Bientôt prête"; // GitHub is still building it
+        if (file.Status != 200) throw new IOException($"Status {file.Status}");
         Directory.CreateDirectory(Folder);
-        string file = Path.Combine(Folder, Installer);
-        await Download(response, file);
+        string path = Path.Combine(Folder, Installer);
+        Download(file, path);
 
         Say("Installation…");
-        await Install(file);
+        Install(path);
         return null;
     }
 
-    async Task Download(HttpResponseMessage response, string file)
+    void Download(Web source, string file)
     {
-        using var source = await response.Content.ReadAsStreamAsync();
-        using var target = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);
-        using var stalled = new CancellationTokenSource();
-        long done = 0, total = response.Content.Headers.ContentLength ?? throw new IOException("Unknown size");
-        var buffer = new byte[1 << 17];
-        while (true)
+        using var target = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None, 0);
+        long done = 0, total = source.Length ?? throw new IOException("Unknown size");
+        var buffer = new byte[1 << 16];
+        while (source.Read(buffer) is > 0 and var read)
         {
-            stalled.CancelAfter(TimeSpan.FromSeconds(30));
-            int read = await source.ReadAsync(buffer, stalled.Token);
-            if (read == 0) break;
-            await target.WriteAsync(buffer.AsMemory(0, read));
+            target.Write(buffer, 0, read);
             done += read;
             Say($"{done * 100 / total}%");
         }
@@ -91,18 +86,24 @@ public sealed partial class Updater
     }
 
     /// <summary>Deletes the installer that brought this version, once it has ended.</summary>
-    public async void CleanUp()
+    public void CleanUp()
     {
-        await Task.Delay(TimeSpan.FromMinutes(1));
-        if (_busy) return;
-        try { Directory.Delete(Folder, recursive: true); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* nothing there, or next time */ }
+        if (!Directory.Exists(Folder)) return;
+        Background.Run(() =>
+        {
+            Thread.Sleep(TimeSpan.FromMinutes(1));
+            if (!_busy) Directory.Delete(Folder, recursive: true);
+        });
     }
 
     void Say(string label)
     {
-        if (label == Label) return;
-        Label = label;
-        Changed?.Invoke();
+        if (label == _said) return;
+        _said = label;
+        Ui.Post(() =>
+        {
+            Label = label;
+            Changed?.Invoke();
+        });
     }
 }

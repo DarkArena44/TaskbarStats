@@ -1,31 +1,24 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Threading;
-using Microsoft.Win32;
+using System.Runtime.InteropServices;
 using TaskbarStats.Metrics;
 using TaskbarStats.UI;
 
 namespace TaskbarStats;
 
-public sealed class App : Application
+static unsafe class App
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string ThemeKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    const string ThemeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    readonly Sampler _sampler = new();
-    readonly Histories _history = Samples.Demo ? Samples.History() : new();
-    readonly Updater _updater = new();
-    readonly CancellationTokenSource _stop = new();
-    BarWindow? _bar;
-    PanelWindow? _panel;
-    Snapshot? _last;
-    nint _taskbar;
-    (PanelKind Kind, long Time) _justClosed;
+    static readonly Sampler Sampler = new();
+    static readonly Histories History = Samples.Demo ? Samples.History() : new();
+    static readonly Updater Updater = new();
+    static readonly ManualResetEventSlim Ended = new();
+    static BarWindow? _bar;
+    static PanelWindow? _panel;
+    static MenuWindow? _menu;
+    static Snapshot? _last;
+    static nint _taskbar;
+    static (PanelKind Kind, long Time) _justClosed;
 
     [STAThread]
     static int Main(string[] args)
@@ -42,7 +35,8 @@ public sealed class App : Application
             if (!single.WaitOne(args.Contains("--takeover") ? 5000 : 0)) return 0;
         }
         catch (AbandonedMutexException) { }
-        return new App().Run();
+        Run();
+        return 0;
     }
 
     static Mutex? CreateMutex()
@@ -51,56 +45,54 @@ public sealed class App : Application
         catch (UnauthorizedAccessException) { return null; /* a copy started as administrator is running */ }
     }
 
-    protected override void OnStartup(StartupEventArgs e)
+    static void Run()
     {
-        // A strip that runs all day must survive one bad redraw: the next one is a second away.
-        DispatcherUnhandledException += (_, a) => { Trace.WriteLine(a.Exception); a.Handled = true; };
-        // Tiny redraws: the processor is enough, and a graphics driver reset cannot break the windows.
-        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
-        ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        if (Autostart) Autostart = true; // the exe may have moved since
-        new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => KeepBarInPlace(), Dispatcher).Start();
-        KeepBarInPlace();
-        _ = Task.Run(SampleLoop);
-        _updater.Changed += () => _panel?.View.InvalidateVisual();
-        _updater.CleanUp();
+        if (Autostart) Ui.Guard(() => Autostart = true); // the exe may have moved since
+        Ui.Root.Tick += () => Ui.Guard(KeepBarInPlace);
+        Win32.SetTimer(Ui.Root.Handle, 1, 250, 0);
+        Ui.Guard(KeepBarInPlace);
+        new Thread(SampleLoop, 256 << 10) { IsBackground = true }.Start();
+        Updater.Changed += () => _panel?.View.InvalidateVisual();
+        Updater.CleanUp();
+        Ui.Run();
+        Ended.Set();
+        Sampler.Dispose();
     }
 
-    protected override void OnExit(ExitEventArgs e)
+    static void SampleLoop()
     {
-        _stop.Cancel();
-        _sampler.Dispose();
-    }
-
-    async Task SampleLoop()
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        try
+        long next = Environment.TickCount64;
+        do
         {
-            do
+            Ui.Guard(() =>
             {
-                try
-                {
-                    var data = Samples.Demo ? Samples.Data : _sampler.Sample();
-                    await Dispatcher.InvokeAsync(() => Show(data));
-                }
-                catch (Exception e) when (e is not OperationCanceledException) { Trace.WriteLine(e); }
-            }
-            while (await timer.WaitForNextTickAsync(_stop.Token));
+                var data = Samples.Demo ? Samples.Data : Sampler.Sample();
+                Ui.Post(() => Show(data));
+            });
+            next = Math.Max(next + 1000, Environment.TickCount64);
         }
-        catch (OperationCanceledException) { }
+        while (!Ended.Wait((int)(next - Environment.TickCount64)));
     }
 
-    void Show(Snapshot data)
+    static void Show(Snapshot data)
     {
+        if (!Samples.Demo) History.Push(data);
+        PrepareIcons(data);
         _last = data;
-        if (!Samples.Demo) _history.Push(data);
-        Icons.Prepare([.. data.Cpu.Top, .. data.Ram.Top, .. data.Disk.Top, .. data.Net.Top, .. data.Gpu.Top]);
-        _bar?.View.Update(data, Registry.GetValue(ThemeKey, "SystemUsesLightTheme", 0) is 1);
+        _bar?.View.Update(data, Registry.Number(Registry.CurrentUser, ThemeKey, "SystemUsesLightTheme") == 1);
         _panel?.View.Update(data);
     }
 
-    void KeepBarInPlace()
+    static void PrepareIcons(Snapshot data)
+    {
+        if (data.Cpu.Top != _last?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
+        if (data.Ram.Top != _last?.Ram.Top) Icons.Prepare(data.Ram.Top);
+        if (data.Disk.Top != _last?.Disk.Top) Icons.Prepare(data.Disk.Top);
+        if (data.Net.Top != _last?.Net.Top) Icons.Prepare(data.Net.Top);
+        if (data.Gpu.Top != _last?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+    }
+
+    static void KeepBarInPlace()
     {
         nint taskbar = Taskbar.Find();
         if (taskbar == 0) return;
@@ -110,90 +102,90 @@ public sealed class App : Application
             _bar?.Close();
             _taskbar = taskbar;
             var bar = _bar = new BarWindow(taskbar);
-            bar.Closed += (_, _) => { if (_bar == bar) _bar = null; };
+            bar.Closed += () => { if (_bar == bar) _bar = null; };
             bar.View.Clicked += Toggle;
-            bar.View.MouseRightButtonUp += (_, _) => OpenMenu();
+            bar.MenuWanted += OpenMenu;
         }
         _bar.Follow();
     }
 
-    void Toggle(PanelKind kind, double itemCentre)
+    static void ClosePanel()
+    {
+        var panel = _panel;
+        _panel = null;
+        panel?.Close();
+    }
+
+    static void Toggle(PanelKind kind, double itemCentre)
     {
         // The click that opens a panel may first have closed it, by taking its focus.
         bool same = _panel?.Kind == kind || (_justClosed.Kind == kind && Environment.TickCount64 - _justClosed.Time < 300);
-        _panel?.Close();
+        ClosePanel();
         if (same || _bar is null || _last is null) return;
 
-        var view = new PanelView(kind, _history, new PanelActions(
+        Sampler.IsWatched = true;
+        if (!Samples.Demo)
+        {
+            // The programs were read up to five seconds ago.
+            var now = Sampler.Refresh();
+            PrepareIcons(now);
+            _last = now;
+        }
+        var view = new PanelView(kind, History, new PanelActions(
             StorageSettings: () => Open("ms-settings:storagesense"),
             NetworkSettings: () => Open("ms-settings:network"),
             WifiPermission: () => Open("ms-settings:privacy-location"),
-            ResetTotals: _sampler.ResetNetworkTotals,
-            RefreshIp: _sampler.RefreshPublicIp,
+            ResetTotals: Sampler.ResetNetworkTotals,
+            RefreshIp: Sampler.RefreshPublicIp,
             Elevate: RestartAsAdministrator,
-            Update: _updater.Run,
-            UpdateLabel: () => _updater.Label,
+            Update: Updater.Run,
+            UpdateLabel: () => Updater.Label,
             CanEnd: Tasks.CanEnd,
             End: Tasks.End));
         view.Update(_last);
         var panel = _panel = new PanelWindow(kind, view);
-        bool closing = false;
-        panel.Closing += (_, _) => closing = true;
-        panel.Closed += (_, _) => { if (_panel == panel) _panel = null; };
-        panel.Deactivated += (_, _) =>
+        panel.Closed += () =>
         {
-            if (closing) return;
+            if (_panel == panel) _panel = null;
+            Sampler.IsWatched = _panel is not null;
+        };
+        panel.Deactivated += () =>
+        {
+            _menu?.Leave();
             _justClosed = (kind, Environment.TickCount64);
             panel.Close();
         };
         panel.ShowAbove(_bar, itemCentre);
     }
 
-    void OpenMenu()
+    static void OpenMenu()
     {
-        var autostart = new MenuItem { Header = "Lancer au démarrage de Windows", IsCheckable = true, IsChecked = Autostart };
-        autostart.Click += (_, _) => Autostart = autostart.IsChecked;
-        var quit = new MenuItem { Header = "Quitter" };
-        quit.Click += (_, _) => Shutdown();
-        var menu = new ContextMenu { Items = { autostart, new Separator(), quit } };
-        menu.Opened += (_, _) =>
-        {
-            // The strip never has the focus, and without it Windows does not close the menu on an outside click.
-            if (_panel is not { IsActive: true } && PresentationSource.FromVisual(menu) is HwndSource source)
-                Taskbar.SetForegroundWindow(source.Handle);
-        };
-        menu.IsOpen = true;
+        _menu?.Leave();
+        var menu = _menu = new MenuWindow(Autostart);
+        menu.Closed += () => { if (_menu == menu) _menu = null; };
+        menu.AutostartChanged += on => Autostart = on;
+        menu.QuitWanted += Ui.Stop;
+        // The strip never has the focus, and without it Windows does not close the menu on an outside click.
+        menu.Open(takeFocus: _panel is null || Win32.GetForegroundWindow() != _panel.Handle);
     }
 
     static bool Autostart
     {
-        get
-        {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("TaskbarStats") is string;
-        }
+        get => Registry.Text(Registry.CurrentUser, RunKey, "TaskbarStats") is not null;
         set
         {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) key.SetValue("TaskbarStats", $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue("TaskbarStats", throwOnMissingValue: false);
+            if (value) Registry.Set(Registry.CurrentUser, RunKey, "TaskbarStats", $"\"{Environment.ProcessPath}\"");
+            else Registry.Remove(Registry.CurrentUser, RunKey, "TaskbarStats");
         }
     }
 
-    static void Open(string target)
-    {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Win32Exception) { /* the user declined the Windows prompt */ }
-    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern nint ShellExecuteW(nint window, string? verb, string file, string? arguments, string? folder, int show);
 
-    async void RestartAsAdministrator()
+    static void Open(string target) => Background.Run(() => ShellExecuteW(0, null, target, null, null, 1), forShell: true);
+
+    static void RestartAsAdministrator() => Background.Run(() =>
     {
-        try
-        {
-            // Waits for the answer to the Windows prompt, so not on the UI thread.
-            await Task.Run(() => Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--takeover") { UseShellExecute = true, Verb = "runas" }));
-        }
-        catch (Win32Exception) { return; /* declined: keep running as before */ }
-        Shutdown();
-    }
+        // Waits for the answer to the Windows prompt. Declined: keep running as before.
+        if (ShellExecuteW(0, "runas", Environment.ProcessPath!, "--takeover", null, 1) > 32) Ui.Post(Ui.Stop);
+    }, forShell: true);
 }

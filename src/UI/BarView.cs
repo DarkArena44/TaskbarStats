@@ -14,6 +14,7 @@ public sealed partial class BarView
 
     Snapshot? _data;
     Brush _text = Look.White;
+    string _said = "";
 
     /// <summary>Second argument: centre of the clicked item, in this view's units.</summary>
     public event Action<PanelKind, double>? Clicked;
@@ -52,11 +53,14 @@ public sealed partial class BarView
 
     public void Update(Snapshot data, bool lightTaskbar)
     {
-        _data = data;
-        _text = lightTaskbar ? Px.Brush("#000000") : Look.White;
-        Say(
+        var text = lightTaskbar ? Px.Brush("#000000") : Look.White;
+        string description =
             $"CPU {Format.Percent(data.Cpu.Total)}, RAM {Format.Percent(data.Ram.UsedPercent)}, SSD {Format.Percent(data.Disk.UsedPercent)}, " +
-            $"envoi {Format.Rate(data.Net.UploadRate)}, téléchargement {Format.Rate(data.Net.DownloadRate)}, GPU {Format.Percent(data.Gpu.Load)}");
+            $"envoi {Format.Rate(data.Net.UploadRate)}, téléchargement {Format.Rate(data.Net.DownloadRate)}, GPU {Format.Percent(data.Gpu.Load)}";
+        // Most of the time nothing that is written changes.
+        if (_data is not null && description == _said && text.Equals(_text)) return;
+        (_data, _text, _said) = (data, text, description);
+        Say(description);
         InvalidateVisual();
     }
 

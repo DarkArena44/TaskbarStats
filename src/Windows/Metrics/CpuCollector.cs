@@ -2,84 +2,98 @@ using System.Runtime.InteropServices;
 
 namespace TaskbarStats.Metrics;
 
-internal sealed class CpuCollector
+internal sealed unsafe class CpuCollector
 {
-    private const int EntrySize = 48; // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION
-    private readonly Pdh _pdh;
+    // shortcut: processor group 0 only (64 threads), use the Ex calls if a bigger PC matters
+    private const int MaxCores = 64;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Times // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION
+    {
+        public long Idle, Kernel, User, Dpc, Interrupt;
+        public uint Interrupts;
+    }
+
+    private readonly Pdh.Counter _performance, _frequency, _queue;
     private readonly string? _name = Hardware.Cpu();
     private readonly Clock _clock = new();
-    private readonly Dictionary<int, byte> _classes;
-    private (long Idle, long Kernel, long User)[] _previous = [];
+    private readonly bool[] _isEfficiency = new bool[MaxCores];
+    private readonly bool _hybrid;
+    private readonly Times[] _previous = new Times[MaxCores];
+    /// <summary>0 when unknown.</summary>
+    private readonly double[] _mhz = new double[MaxCores];
+    private int _previousCount;
+    private double _queueLength;
     private double _load1, _load5, _load15;
     private bool _loadStarted;
+    private ProcessStat[] _top = [];
 
     public CpuCollector(Pdh pdh)
     {
-        _pdh = pdh;
-        _classes = ReadEfficiencyClasses();
+        _performance = pdh.Add(@"\Processor Information(*)\% Processor Performance");
+        _frequency = pdh.Add(@"\Processor Information(*)\Processor Frequency");
+        _queue = pdh.Add(@"\System\Processor Queue Length");
+        _hybrid = ReadKinds();
     }
 
-    // shortcut: processor group 0 only (64 threads), use the Ex calls if a bigger PC matters
-    private static Dictionary<int, byte> ReadEfficiencyClasses()
+    /// <summary>True when the processor has two kinds of cores.</summary>
+    private bool ReadKinds()
     {
-        var classes = new Dictionary<int, byte>();
         uint length = 0;
-        Native.GetLogicalProcessorInformationEx(0, 0, ref length); // RelationProcessorCore
-        if (length == 0) return classes;
-        nint buffer = Marshal.AllocHGlobal((int)length);
-        try
+        _ = Native.GetLogicalProcessorInformationEx(0, null, &length); // RelationProcessorCore
+        if (length == 0) return false;
+        var buffer = new byte[length];
+        fixed (byte* b = buffer)
         {
-            if (!Native.GetLogicalProcessorInformationEx(0, buffer, ref length)) return classes;
-            for (int offset = 0; offset < (int)length; offset += Marshal.ReadInt32(buffer, offset + 4))
-            {
-                if (Marshal.ReadInt16(buffer, offset + 40) != 0) continue; // group
-                byte efficiencyClass = Marshal.ReadByte(buffer, offset + 9);
-                long mask = Marshal.ReadInt64(buffer, offset + 32);
-                for (int i = 0; i < 64; i++)
-                    if ((mask & (1L << i)) != 0) classes[i] = efficiencyClass;
-            }
+            if (Native.GetLogicalProcessorInformationEx(0, b, &length) == 0) return false;
+            int lowest = 255, highest = 0;
+            for (byte* p = b; p < b + length; p += *(int*)(p + 4))
+                if (*(ushort*)(p + 40) == 0) (lowest, highest) = (Math.Min(lowest, p[9]), Math.Max(highest, p[9])); // group, efficiency class
+            for (byte* p = b; p < b + length; p += *(int*)(p + 4))
+                for (int i = 0; i < MaxCores && *(ushort*)(p + 40) == 0; i++)
+                    if ((*(ulong*)(p + 32) >> i & 1) != 0) _isEfficiency[i] = highest != lowest && p[9] == lowest;
+            return highest > lowest;
         }
-        finally { Marshal.FreeHGlobal(buffer); }
-        return classes;
     }
 
-    private static (long Idle, long Kernel, long User)[] ReadTimes()
+    private void ReadFrequencies()
     {
-        const int size = 64 * EntrySize;
-        nint buffer = Marshal.AllocHGlobal(size);
-        try
-        {
-            int status = Native.NtQuerySystemInformation(8, buffer, size, out int length);
-            if (status != 0) throw new InvalidOperationException($"NtQuerySystemInformation 0x{status:X8}");
-            var times = new (long, long, long)[length / EntrySize];
-            for (int i = 0; i < times.Length; i++)
-                times[i] = (Marshal.ReadInt64(buffer, i * EntrySize), Marshal.ReadInt64(buffer, i * EntrySize + 8),
-                    Marshal.ReadInt64(buffer, i * EntrySize + 16));
-            return times;
-        }
-        finally { Marshal.FreeHGlobal(buffer); }
+        Array.Clear(_mhz);
+        // Instances are "group,number"; totals end with "_Total".
+        foreach (ref readonly var item in _performance.Read())
+            if (item.IsValid && Core(item.Instance) is >= 0 and var i) _mhz[i] = -item.Value;
+        foreach (ref readonly var item in _frequency.Read())
+            if (item.IsValid && Core(item.Instance) is >= 0 and var i && _mhz[i] < 0) _mhz[i] = item.Value * -_mhz[i] / 100;
+        foreach (ref double mhz in _mhz.AsSpan()) mhz = Math.Max(0, mhz);
+
+        static int Core(ReadOnlySpan<char> name) =>
+            name.StartsWith("0,") && int.TryParse(name[2..], out int i) && i is >= 0 and < MaxCores ? i : -1;
     }
 
-    public CpuStats Sample(ProcessTable processes)
+    public CpuStats Sample(ProcessTable processes, bool details)
     {
-        var times = ReadTimes();
-        bool hasPrevious = _previous.Length == times.Length;
+        var times = stackalloc Times[MaxCores];
+        int length;
+        int status = Native.NtQuerySystemInformation(8, times, MaxCores * sizeof(Times), &length);
+        if (status != 0) throw new InvalidOperationException($"NtQuerySystemInformation 0x{status:X8}");
+        int count = length / sizeof(Times);
+        bool hasPrevious = _previousCount == count;
+        _previousCount = count;
 
-        var performance = _pdh.Read(@"\Processor Information(*)\% Processor Performance").ToDictionary(x => x.Name, x => x.Value);
-        var frequencies = new Dictionary<int, double>();
-        foreach (var (name, mhz) in _pdh.Read(@"\Processor Information(*)\Processor Frequency"))
+        if (details)
         {
-            // Instances are "group,number"; totals end with "_Total".
-            if (name.StartsWith("0,") && int.TryParse(name.AsSpan(2), out int n) && performance.TryGetValue(name, out double percent))
-                frequencies[n] = mhz * percent / 100;
+            ReadFrequencies();
+            _queueLength = _queue.First() ?? 0;
+            _top = processes.Top(8, p => p.Cpu);
         }
 
-        int lowest = _classes.Count > 0 ? _classes.Values.Min() : 0;
-        bool hybrid = _classes.Count > 0 && _classes.Values.Max() != lowest;
-
-        var cores = new List<(CoreLoad Core, double Mhz)>(times.Length);
+        var cores = new CoreLoad[count];
+        int efficiencies = 0;
+        for (int i = 0; i < count; i++) efficiencies += _isEfficiency[i] ? 1 : 0;
         long allKernel = 0, allUser = 0, allIdle = 0;
-        for (int i = 0; i < times.Length; i++)
+        double frequencies = 0, efficiencyLoad = 0, efficiencyMhz = 0, performanceLoad = 0, performanceMhz = 0;
+        int known = 0, nextEfficiency = 0, nextPerformance = efficiencies;
+        for (int i = 0; i < count; i++)
         {
             double load = 0;
             if (hasPrevious)
@@ -92,10 +106,25 @@ internal sealed class CpuCollector
                 allUser += user;
                 if (kernel + user > 0) load = Math.Clamp(100.0 * (kernel + user - idle) / (kernel + user), 0, 100);
             }
-            bool efficiency = hybrid && _classes.TryGetValue(i, out byte c) && c == lowest;
-            cores.Add((new CoreLoad(load, efficiency), frequencies.GetValueOrDefault(i)));
+            _previous[i] = times[i];
+            if (_mhz[i] > 0)
+            {
+                known++;
+                frequencies += _mhz[i];
+            }
+            if (_isEfficiency[i])
+            {
+                cores[nextEfficiency++] = new CoreLoad(load, true);
+                efficiencyLoad += load;
+                efficiencyMhz += _mhz[i];
+            }
+            else
+            {
+                cores[nextPerformance++] = new CoreLoad(load, false);
+                performanceLoad += load;
+                performanceMhz += _mhz[i];
+            }
         }
-        _previous = times;
 
         double span = allKernel + allUser;
         double system = span > 0 ? Math.Clamp(100 * (allKernel - allIdle) / span, 0, 100) : 0;
@@ -104,8 +133,7 @@ internal sealed class CpuCollector
 
         if (hasPrevious)
         {
-            var queue = _pdh.Read(@"\System\Processor Queue Length");
-            double sample = total / 100 * times.Length + (queue.Count > 0 ? queue[0].Value : 0);
+            double sample = total / 100 * count + _queueLength;
             double seconds = _clock.Lap();
             if (!_loadStarted)
             {
@@ -120,6 +148,7 @@ internal sealed class CpuCollector
             }
         }
 
+        int performances = count - efficiencies;
         return new CpuStats
         {
             Name = _name,
@@ -127,14 +156,37 @@ internal sealed class CpuCollector
             System = system,
             User = userPercent,
             Uptime = TimeSpan.FromMilliseconds(Environment.TickCount64),
-            Cores = cores.Select(x => x.Core).OrderByDescending(x => x.IsEfficiency).ToArray(),
-            FrequencyMHz = frequencies.Count > 0 ? frequencies.Values.Average() : 0,
-            Efficiency = hybrid ? Group(cores, true) : null,
-            Performance = hybrid ? Group(cores, false) : null,
+            Cores = cores,
+            FrequencyMHz = known > 0 ? frequencies / known : 0,
+            Efficiency = _hybrid && efficiencies > 0 ? new CoreGroup(efficiencyLoad / efficiencies, efficiencyMhz / efficiencies) : null,
+            Performance = _hybrid && performances > 0 ? new CoreGroup(performanceLoad / performances, performanceMhz / performances) : null,
             Load1 = _load1,
             Load5 = _load5,
             Load15 = _load15,
-            Top = processes.Top(8, p => p.Cpu),
+            Top = _top,
+        };
+    }
+
+    /// <summary>The same loads, with the programs and frequencies of now.</summary>
+    public CpuStats Refresh(CpuStats last, ProcessTable processes)
+    {
+        ReadFrequencies();
+        double all = 0, efficiency = 0, performance = 0;
+        int known = 0, efficiencies = 0;
+        for (int i = 0; i < _previousCount; i++)
+        {
+            all += _mhz[i];
+            if (_mhz[i] > 0) known++;
+            if (_isEfficiency[i]) efficiency += _mhz[i];
+            else performance += _mhz[i];
+            if (_isEfficiency[i]) efficiencies++;
+        }
+        return last with
+        {
+            Top = _top = processes.Top(8, p => p.Cpu),
+            FrequencyMHz = known > 0 ? all / known : 0,
+            Efficiency = last.Efficiency is { } e ? e with { FrequencyMHz = efficiency / efficiencies } : null,
+            Performance = last.Performance is { } p ? p with { FrequencyMHz = performance / (_previousCount - efficiencies) } : null,
         };
     }
 
@@ -142,11 +194,5 @@ internal sealed class CpuCollector
     {
         double factor = Math.Exp(-seconds / period);
         return previous * factor + sample * (1 - factor);
-    }
-
-    private static CoreGroup? Group(List<(CoreLoad Core, double Mhz)> cores, bool efficiency)
-    {
-        var group = cores.Where(x => x.Core.IsEfficiency == efficiency).ToList();
-        return group.Count > 0 ? new CoreGroup(group.Average(x => x.Core.Load), group.Average(x => x.Mhz)) : null;
     }
 }

@@ -89,22 +89,35 @@ public static partial class Icons
     }
 
     static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
-    static readonly BlockingCollection<string> Queue = [];
-
-    static Icons()
-    {
-        // The system can be slow to give an icon (antivirus, network drives), so never on the UI thread.
-        var loader = new Thread(() => { foreach (var path in Queue.GetConsumingEnumerable()) Cache[path] = Load(path); })
-        { IsBackground = true, Name = "Icons" };
-        loader.TrySetApartmentState(ApartmentState.STA);
-        loader.Start();
-    }
+    static readonly Queue<string> Wanted = [];
+    static bool _loading;
 
     /// <summary>Asks for the icons of these programs, so they are ready when a panel opens.</summary>
     public static void Prepare(IEnumerable<ProcessStat> programs)
     {
-        foreach (var program in programs)
-            if (program.Path is { } path && Cache.TryAdd(path, null)) Queue.Add(path);
+        lock (Wanted)
+        {
+            foreach (var program in programs)
+                if (program.Path is { } path && Cache.TryAdd(path, null)) Wanted.Enqueue(path);
+            if (_loading || Wanted.Count == 0) return;
+            _loading = true;
+        }
+        // The system can be slow to give an icon (antivirus, network drives), so never on the UI thread.
+        Background.Run(() =>
+        {
+            while (true)
+            {
+                string? path;
+                lock (Wanted)
+                    if (!Wanted.TryDequeue(out path))
+                    {
+                        _loading = false;
+                        return;
+                    }
+                try { Cache[path] = Load(path); }
+                catch (Exception e) { System.Diagnostics.Trace.WriteLine($"Icon: {e.Message}"); }
+            }
+        }, forShell: true);
     }
 
     public static void Program(Px p, string? path, double x, double cy)

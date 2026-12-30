@@ -1,85 +1,72 @@
-using System.Runtime.InteropServices;
-
 namespace TaskbarStats.Metrics;
 
-internal sealed partial class ProcessTable : IDisposable
+internal sealed unsafe partial class ProcessTable
 {
-    private Dictionary<(int, long), (long Cpu, long Read, long Write)> _previous = [];
-    private int _size = 1 << 20;
-    private nint _buffer;
+    private nuint _size = 1 << 20;
 
     public double CompressedBytes { get; private set; }
 
     public void Update()
     {
-        if (_buffer == 0) _buffer = Marshal.AllocHGlobal(_size);
-        int status;
-        while ((status = Native.NtQuerySystemInformation(5, _buffer, _size, out int needed)) == Native.StatusInfoLengthMismatch)
+        // Given back at once: a megabyte that is used every few seconds should not stay.
+        byte* buffer = null;
+        try
         {
-            _size = Math.Max(needed + 65536, _size * 2);
-            Marshal.FreeHGlobal(_buffer);
-            _buffer = 0;
-            _buffer = Marshal.AllocHGlobal(_size);
+            int needed, status;
+            while (true)
+            {
+                buffer = (byte*)Native.VirtualAlloc(null, _size, 0x3000 /* COMMIT, RESERVE */, 4 /* READWRITE */);
+                if (buffer == null) throw new OutOfMemoryException();
+                status = Native.NtQuerySystemInformation(5, buffer, (int)_size, &needed);
+                if (status != Native.StatusInfoLengthMismatch) break;
+                Native.VirtualFree(buffer, 0, 0x8000 /* RELEASE */);
+                _size = Math.Max((nuint)needed + 65536, _size * 2);
+            }
+            if (status != 0) throw new InvalidOperationException($"NtQuerySystemInformation 0x{status:X8}");
+            Read(buffer);
         }
-        if (status != 0) throw new InvalidOperationException($"NtQuerySystemInformation 0x{status:X8}");
+        finally
+        {
+            if (buffer != null) Native.VirtualFree(buffer, 0, 0x8000);
+        }
+    }
 
-        double seconds = _clock.Lap();
-        var next = new Dictionary<(int, long), (long Cpu, long Read, long Write)>(_previous.Count);
-        var list = new List<Proc>(_previous.Count);
-        double compressed = 0;
-        nint entry = _buffer;
+    private void Read(byte* entry)
+    {
+        double seconds = _clock.Lap(), compressed = 0;
+        Begin();
         while (true)
         {
-            int pid = (int)Marshal.ReadInt64(entry, 80);
+            int pid = (int)*(long*)(entry + 80);
             if (pid != 0)
             {
-                long created = Marshal.ReadInt64(entry, 32);
-                int length = (ushort)Marshal.ReadInt16(entry, 56);
-                nint text = Marshal.ReadIntPtr(entry, 64);
-                string name = text == 0 ? "" : Marshal.PtrToStringUni(text, length / 2);
-                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-                if (name == "MemCompression") name = Compression;
-                if (name == Compression) compressed = Marshal.ReadInt64(entry, 144); // total working set
-
-                var now = (Cpu: Marshal.ReadInt64(entry, 40) + Marshal.ReadInt64(entry, 48),
-                    Read: Marshal.ReadInt64(entry, 232), Write: Marshal.ReadInt64(entry, 240));
-                var process = new Proc { Pid = pid, Created = created, Name = name, PrivateBytes = Marshal.ReadInt64(entry, 8) };
-                if (seconds > 0 && _previous.TryGetValue((pid, created), out var before))
+                var process = Next(pid, *(long*)(entry + 32), out bool isNew);
+                if (isNew)
                 {
-                    process.Cpu = Math.Max(0, now.Cpu - before.Cpu) / (seconds * 1e7) * 100;
-                    process.ReadRate = Math.Max(0, now.Read - before.Read) / seconds;
-                    process.WriteRate = Math.Max(0, now.Write - before.Write) / seconds;
+                    var name = new ReadOnlySpan<char>(*(char**)(entry + 64), *(ushort*)(entry + 56) / 2);
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+                    process.Name = name is "MemCompression" ? Compression : name.ToString();
                 }
-                next[(pid, created)] = now;
-                list.Add(process);
+                if (process.Name == Compression) compressed = *(long*)(entry + 144); // total working set
+                process.PrivateBytes = *(long*)(entry + 8);
+                process.Count(*(long*)(entry + 40) + *(long*)(entry + 48), *(long*)(entry + 232), *(long*)(entry + 240), seconds, isNew);
             }
-            int offset = Marshal.ReadInt32(entry);
+            uint offset = *(uint*)entry;
             if (offset == 0) break;
             entry += offset;
         }
-
-        _previous = next;
-        Keep(list);
+        End();
         CompressedBytes = compressed;
     }
 
-    private static string? ReadPath(int pid)
+    internal static string? ReadPath(int pid)
     {
-        string? path = null;
-        nint handle = Native.OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-        if (handle != 0)
-        {
-            var chars = new char[1024];
-            uint size = (uint)chars.Length;
-            if (Native.QueryFullProcessImageNameW(handle, 0, chars, ref size)) path = new string(chars, 0, (int)size);
-            Native.CloseHandle(handle);
-        }
-        return path;
-    }
-
-    public void Dispose()
-    {
-        if (_buffer != 0) Marshal.FreeHGlobal(_buffer);
-        _buffer = 0;
+        nint handle = Native.OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (handle == 0) return null;
+        char* path = stackalloc char[1024];
+        uint size = 1024;
+        bool ok = Native.QueryFullProcessImageNameW(handle, 0, path, &size) != 0;
+        Native.CloseHandle(handle);
+        return ok ? new string(path, 0, (int)size) : null;
     }
 }

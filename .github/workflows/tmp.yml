@@ -1,0 +1,12 @@
+name: tmp
+on:
+  push:
+    branches: [claude/mac-linux]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: uname -m; sw_vers

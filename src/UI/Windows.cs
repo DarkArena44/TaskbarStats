@@ -55,10 +55,15 @@ public sealed class BarWindow : Window
         _searchedRect = bar;
         try
         {
-            int width = (int)Math.Ceiling(View.Width * Taskbar.Scale(_taskbar));
-            int? offset = await Task.Run(() => Taskbar.FindFreeOffset(_taskbar, width));
-            _found |= offset is not null;
-            _offset = offset ?? _offset;
+            double scale = Taskbar.Scale(_taskbar);
+            int small = (int)Math.Ceiling(BarView.SmallSize.Width * scale), large = (int)Math.Ceiling(BarView.LargeSize.Width * scale);
+            if (bar.Height < BarView.LargeSize.Height * scale) large = int.MaxValue;
+            if (await Task.Run(() => Taskbar.FindFreeOffset(_taskbar, small, large)) is { } place)
+            {
+                _found = true;
+                _offset = place.Offset;
+                if (View.Large != place.Large) View.Large = place.Large;
+            }
         }
         catch (Exception e) { Trace.WriteLine(e); }
         finally

@@ -8,7 +8,7 @@ namespace TaskbarStats.UI;
 public enum PanelKind { Cpu, Ram, Disk, Net, Gpu }
 
 public sealed record PanelActions(Action StorageSettings, Action NetworkSettings,
-    Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate);
+    Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate, Action Update, Func<string> UpdateLabel);
 
 /// <summary>One popup. Coordinates are pixels of the 2x screenshots, relative to the panel's top-left corner.</summary>
 public sealed class PanelView(PanelKind kind, Histories history, PanelActions actions) : FrameworkElement
@@ -17,6 +17,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
     const double Left = 16, Right = 576, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
 
     readonly List<(Rect Area, Action Run)> _targets = [];
+    Rect _update;
     Snapshot? _data;
     double _scroll;
 
@@ -52,7 +53,7 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     Action? Hit(Point p)
     {
-        if (p.Y * 2 < HeaderHeight) return null;
+        if (p.Y * 2 < HeaderHeight) return _update.Contains(new Point(p.X * 2, p.Y * 2)) ? actions.Update : null;
         p = new Point(p.X * 2, p.Y * 2 + _scroll);
         foreach (var (area, run) in _targets)
             if (area.Contains(p)) return run;
@@ -67,13 +68,22 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         _targets.Clear();
         dc.PushTransform(new ScaleTransform(0.5, 0.5));
         dc.DrawRoundedRectangle(Theme.Background, Px.Pen(Theme.Border, 2), new Rect(1, 1, PanelWidth - 2, h - 2), 16, 16);
-        new Px(dc, dpi).Text(Title, 20, 43, Theme.Title, Theme.White);
+        Header(new Px(dc, dpi));
         dc.PushClip(new RectangleGeometry(new Rect(0, HeaderHeight, PanelWidth, Math.Max(0, h - HeaderHeight - BottomMargin))));
         dc.PushTransform(new TranslateTransform(0, -Math.Round(_scroll / 2 * dpi) / dpi * 2));
         Draw(new Px(dc, dpi), _data);
         dc.Pop();
         dc.Pop();
         dc.Pop();
+    }
+
+    void Header(Px p)
+    {
+        p.Text(Title, 20, 43, Theme.Title, Theme.White);
+        string label = actions.UpdateLabel();
+        double width = Px.Width(label, Theme.Text) + 32;
+        _update = new Rect(Right - width, 22, width, 42);
+        Button(p, _update, label);
     }
 
     string Title => kind switch
@@ -388,9 +398,14 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
 
     void Button(Px p, Rect r, string label, Action run)
     {
+        Button(p, r, label);
+        _targets.Add((r, run));
+    }
+
+    static void Button(Px p, Rect r, string label)
+    {
         p.Box(r.X, r.Y, r.Width, r.Height, 10, Theme.Button);
         p.Text(label, r.X + r.Width / 2, r.Y + r.Height / 2 + 0.5, Theme.Text, Theme.White, Align.Center);
-        _targets.Add((r, run));
     }
 
     /// <summary>Long IPv6 addresses wrap after the fourth group. Returns the y of the last line.</summary>

@@ -54,12 +54,12 @@ static class Checks
     public static int RenderPanels(string folder)
     {
         Directory.CreateDirectory(folder);
-        var bar = new BarView();
+        var bar = new BarView { Large = true };
         bar.Update(Sample, lightTaskbar: false);
         Save(bar, folder, "Bar", Brushes.Black);
 
         var history = SampleHistory();
-        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { });
+        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ");
         foreach (var kind in Enum.GetValues<PanelKind>())
         {
             var view = new PanelView(kind, history, none);

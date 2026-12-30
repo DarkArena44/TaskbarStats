@@ -26,7 +26,7 @@ public static class Taskbar
     /// after the weather button if there is one. If the Start button is there, just before the clock.
     /// Null while the taskbar is still loading. Uses UI Automation (slow): call it from a background thread.
     /// </summary>
-    public static int? FindFreeOffset(nint taskbar, int width)
+    public static (int Offset, bool Large)? FindFreeOffset(nint taskbar, int small, int large)
     {
         if (!TryGetRect(taskbar, out var bar)) return null;
         int left = 0;
@@ -42,11 +42,11 @@ public static class Taskbar
         {
             return null;
         }
-        if (firstButton - left >= width) return left;
+        if (firstButton - left >= small) return (left, firstButton - left >= large);
         if (firstButton is null && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return null;
 
         nint tray = FindWindowExW(taskbar, 0, "TrayNotifyWnd", null);
-        return tray != 0 && TryGetRect(tray, out var t) ? Math.Max(0, t.Left - bar.Left - width) : left;
+        return (tray != 0 && TryGetRect(tray, out var t) ? Math.Max(0, t.Left - bar.Left - small) : left, false);
     }
 
     static System.Windows.Rect? Bounds(AutomationElement root, string id)

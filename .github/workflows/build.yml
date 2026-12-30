@@ -44,6 +44,9 @@ jobs:
       - name: Run it in the real taskbar
         shell: pwsh
         run: ./tests/live.ps1
+      - name: Update an old version with its button
+        shell: pwsh
+        run: ./tests/update.ps1
       - name: Install, update and remove it
         shell: pwsh
         run: ./tests/installer.ps1

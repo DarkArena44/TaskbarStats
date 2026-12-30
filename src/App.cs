@@ -19,6 +19,7 @@ public sealed class App : Application
 
     readonly Sampler _sampler = new();
     readonly Histories _history = new();
+    readonly Updater _updater = new();
     readonly CancellationTokenSource _stop = new();
     BarWindow? _bar;
     PanelWindow? _panel;
@@ -60,6 +61,8 @@ public sealed class App : Application
         new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => KeepBarInPlace(), Dispatcher).Start();
         KeepBarInPlace();
         _ = Task.Run(SampleLoop);
+        _updater.Changed += () => _panel?.View.InvalidateVisual();
+        _updater.CleanUp();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -126,7 +129,9 @@ public sealed class App : Application
             WifiPermission: () => Open("ms-settings:privacy-location"),
             ResetTotals: _sampler.ResetNetworkTotals,
             RefreshIp: _sampler.RefreshPublicIp,
-            Elevate: RestartAsAdministrator));
+            Elevate: RestartAsAdministrator,
+            Update: _updater.Run,
+            UpdateLabel: () => _updater.Label));
         view.Update(_last);
         var panel = _panel = new PanelWindow(kind, view);
         bool closing = false;

@@ -39,9 +39,9 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
     double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
 
     /// <summary>Ideal keeps the true shape and spacing of the letters, as Windows 11 does in its own windows.</summary>
-    FormattedText Format(string s, FontFamily font, FontWeight weight, double size, Brush brush) =>
-        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, weight, FontStretches.Normal),
-            size, brush, null, TextFormattingMode.Ideal, pixelsPerDip);
+    static FormattedText Format(string s, TextStyle st, Brush brush, double pixelsPerDip) =>
+        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Font, FontStyles.Normal, st.Weight, FontStretches.Normal),
+            st.Size, brush, null, TextFormattingMode.Ideal, pixelsPerDip);
 
     /// <summary>Cancels the 0.5 scale of the views, and puts the baseline on a whole pixel.</summary>
     void DrawAtRealSize(FormattedText ft, double left, double top)
@@ -51,10 +51,12 @@ public sealed class Px(DrawingContext dc, double pixelsPerDip)
         dc.Pop();
     }
 
+    public static double Width(string s, TextStyle st) => Format(s, st, Theme.White, 1).WidthIncludingTrailingWhitespace * 2;
+
     /// <summary>Draws text whose capitals are centred on cy, shortened with "…" to maxWidth. Returns its width.</summary>
     public double Text(string s, double x, double cy, TextStyle st, Brush brush, Align align = Align.Left, double maxWidth = 0)
     {
-        var ft = Format(s, Font, st.Weight, st.Size, brush);
+        var ft = Format(s, st, brush, pixelsPerDip);
         if (maxWidth > 0)
         {
             ft.MaxTextWidth = maxWidth / 2;

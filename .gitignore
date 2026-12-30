@@ -2,7 +2,8 @@ bin/
 obj/
 dist/
 update/
+old/
 shots/
 selftest*.json
-msi.log
+setup*.log
 .DS_Store

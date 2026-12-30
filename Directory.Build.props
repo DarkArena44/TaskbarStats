@@ -1,8 +1,8 @@
 <Project>
 
-  <!-- Shared by the app and its installer. Raise it for each release: Windows only updates to a higher version. -->
+  <!-- Shared by the app and its installer. Raise it for each release. -->
   <PropertyGroup>
-    <Version>1.2.1</Version>
+    <Version>1.3.0</Version>
   </PropertyGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-# Builds the installer, dist\TaskbarStats.msi. Needs the .NET 10 SDK.
+# Builds the installer, dist\TaskbarStats-Setup.exe. Needs the .NET 10 SDK and Inno Setup 6.7 or later.
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -16,5 +16,6 @@ foreach ($pack in 'microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdes
 }
 $parts -join "`n`n----------------------------------------`n`n" | Set-Content dist\THIRD-PARTY-NOTICES.txt -Encoding utf8
 
-dotnet build installer -c Release -o dist
+[xml]$props = Get-Content Directory.Build.props
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$($props.Project.PropertyGroup.Version)" /DOutput=dist installer\setup.iss
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

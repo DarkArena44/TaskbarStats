@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: ./tests/${{ matrix.part }}.ps1
       - name: Pictures
-        if: always() && matrix.part == 'live'
+        if: always() && matrix.part == 'installer'
         shell: pwsh
         run: |
           Compress-Archive shots\* shots.zip

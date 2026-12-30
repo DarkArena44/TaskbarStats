@@ -52,7 +52,7 @@ jobs:
         with:
           name: TaskbarStats
           path: |
-            dist/TaskbarStats.msi
+            dist/TaskbarStats-Setup.exe
             shots
             selftest.json
 
@@ -67,7 +67,7 @@ jobs:
         with:
           name: TaskbarStats
       - run: |
-          file=dist/TaskbarStats.msi
+          file=dist/TaskbarStats-Setup.exe
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $file --clobber --repo "$GITHUB_REPOSITORY"
           else

@@ -7,8 +7,8 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 # The exe contains these works; their licences must travel with it.
 $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { "$HOME\.nuget\packages" }
-$parts = @('Microsoft.Diagnostics.Tracing.TraceEvent (MIT)', (Get-Content licenses\TraceEvent.txt -Raw))
-foreach ($pack in 'microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64') {
+$parts = @('WPF (MIT), of which the drawing of shapes and text comes', (Get-Content licenses\WPF.txt -Raw))
+foreach ($pack in ,'microsoft.netcore.app.runtime.nativeaot.win-x64') {
     $files = Get-ChildItem "$packages\$pack" -Directory | Sort-Object LastWriteTime | Select-Object -Last 1 |
         Get-ChildItem -File | Where-Object Name -Match '^(LICENSE|THIRD-PARTY-NOTICES)'
     if (-not $files) { throw "No licence found for $pack" }

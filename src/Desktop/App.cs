@@ -1,49 +1,41 @@
 using System.Diagnostics;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Threading;
+using TaskbarStats.Mac;
 using TaskbarStats.Metrics;
 using TaskbarStats.UI;
 
 namespace TaskbarStats;
 
-public sealed class App : Application
+static class App
 {
     internal static readonly string DataFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "TaskbarStats");
 
-    readonly Sampler _sampler = new();
-    readonly Histories _history = Samples.Demo ? Samples.History() : new();
-    readonly Updater _updater = new();
-    readonly CancellationTokenSource _stop = new();
-    readonly List<BarWindow> _bars = []; // one for each screen. A window made before the start of the framework never receives the mouse
-    PopupWindow? _popup;
-    PanelView? _panel;
-    PanelKind _kind;
-    Snapshot? _last;
-    bool _light;
-    (PanelKind Kind, long Time) _justClosed;
+    static readonly Sampler Sampler = new();
+    static readonly Histories History = Samples.Demo ? Samples.History() : new();
+    static readonly Updater Updater = new();
+    static readonly List<BarWindow> Bars = []; // one for each screen
+    static PopupWindow? _popup;
+    static PanelView? _panel;
+    static PanelKind _kind;
+    static Snapshot? _last;
+    static bool _light;
+    static (PanelKind Kind, long Time) _justClosed;
 
     static int Main(string[] args)
     {
         Trace.Listeners.Add(new ConsoleTraceListener(useErrorStream: true));
-        if (args is ["--snapshot", var folder])
-        {
-            Build<Application>().SetupWithoutStarting();
-            return Checks.RenderPanels(folder);
-        }
+        if (args is ["--snapshot", var folder]) return Checks.RenderPanels(folder);
         if (args is ["--selftest", var file]) return Checks.TestCollectors(file);
+        if (args is ["--probe", var name]) return Probes.Run(name);
         Samples.Demo = args.Contains("--demo");
-        if (args is ["--probe", var name]) return Mac.Probes.Run(name);
 
         Directory.CreateDirectory(DataFolder);
         // After an update the old copy needs a moment to close.
         using var single = TakeLock(args.Contains("--takeover") ? 50 : 1);
         if (single is null) return 0;
         Installation.Prepare();
-        using var lifetime = new ClassicDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        Build<App>().SetupWithLifetime(lifetime);
-        return lifetime.Start();
+        Run();
+        return 0;
     }
 
     static FileStream? TakeLock(int tries)
@@ -56,142 +48,140 @@ public sealed class App : Application
         }
     }
 
-    // Tiny redraws: the processor is enough, and nothing depends on a graphics driver.
-    static AppBuilder Build<T>() where T : Application, new() => AppBuilder.Configure<T>().UsePlatformDetect()
-        .With(new FontManagerOptions { DefaultFamilyName = "avares://TaskbarStats/Fonts/Regular#Selawik" })
-        .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Software] })
-        .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true });
-
-    public override void Initialize() => Name = "TaskbarStats";
-
-    public override void OnFrameworkInitializationCompleted()
+    static void Run()
     {
-        // A strip that runs all day must survive one bad redraw: the next one is a second away.
-        Dispatcher.UIThread.UnhandledException += (_, a) => { Trace.WriteLine(a.Exception); a.Handled = true; };
+        Ui.Start();
+        Ui.Guard(Follow);
+        new Thread(SampleLoop, 256 << 10) { IsBackground = true }.Start();
+        Updater.Changed += () => _panel?.InvalidateVisual();
+        Updater.Replaced += Quit;
+        Updater.CleanUp();
         // Soon enough to come with the menu bar when the mouse calls it over an app in full screen.
-        new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => Follow()).Start();
-        Follow();
-        _ = Task.Run(SampleLoop);
-        _updater.Changed += () => _panel?.InvalidateVisual();
-        _updater.Replaced += Quit;
-        _updater.CleanUp();
-        base.OnFrameworkInitializationCompleted();
+        Ui.Run(Follow, 0.2);
     }
 
-    void Follow()
+    static void Follow()
     {
-        var places = Mac.Cocoa.Places();
-        var (light, icons) = Mac.Cocoa.MenuBarLook();
+        var places = Cocoa.Places();
+        var (light, icons) = Cocoa.MenuBarLook();
         if (light != _light)
         {
             _light = light;
             if (_last is not null) UpdateBars(_last);
         }
-        while (_bars.Count < places.Count) AddBar();
-        while (_bars.Count > Math.Max(1, places.Count))
+        while (Bars.Count < places.Count) AddBar();
+        while (Bars.Count > Math.Max(1, places.Count))
         {
-            _bars[^1].Close();
-            _bars.RemoveAt(_bars.Count - 1);
+            Bars[^1].Close();
+            Bars.RemoveAt(Bars.Count - 1);
         }
-        for (int i = 0; i < places.Count; i++) _bars[i].Follow(places[i], icons);
+        for (int i = 0; i < places.Count; i++) Bars[i].Follow(places[i], icons);
     }
 
-    void AddBar()
+    static void AddBar()
     {
         var bar = new BarWindow();
         bar.View.Clicked += (kind, centre) => Toggle(bar, kind, centre);
         bar.MenuAsked += () => OpenMenu(bar);
-        _bars.Add(bar);
+        Bars.Add(bar);
         if (_last is not null) bar.View.Update(_last, false);
     }
 
     /// <summary>The black strip under a camera keeps its white text.</summary>
-    void UpdateBars(Snapshot data)
+    static void UpdateBars(Snapshot data)
     {
-        foreach (var bar in _bars) bar.View.Update(data, _light && bar.Place.Camera <= 0);
+        foreach (var bar in Bars) bar.View.Update(data, _light && bar.Screen.Camera <= 0);
     }
 
-    void Quit()
-    {
-        _stop.Cancel();
-        _sampler.Dispose();
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime app) app.Shutdown();
-    }
+    static void Quit() => Environment.Exit(0);
 
-    async Task SampleLoop()
+    static void SampleLoop()
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        try
+        long next = Environment.TickCount64;
+        while (true)
         {
-            do
+            Ui.Guard(() =>
             {
-                try
-                {
-                    var data = Samples.Demo ? Samples.Data : _sampler.Sample();
-                    await Dispatcher.UIThread.InvokeAsync(() => Show(data));
-                }
-                catch (Exception e) when (e is not OperationCanceledException) { Trace.WriteLine(e); }
-            }
-            while (await timer.WaitForNextTickAsync(_stop.Token));
+                var data = Samples.Demo ? Samples.Data : Sampler.Sample();
+                Ui.Post(() => Show(data));
+            });
+            next = Math.Max(next + 1000, Environment.TickCount64);
+            Thread.Sleep((int)(next - Environment.TickCount64) is > 0 and var wait ? wait : 0);
         }
-        catch (OperationCanceledException) { }
     }
 
-    void Show(Snapshot data)
+    static void Show(Snapshot data)
     {
+        if (!Samples.Demo) History.Push(data);
+        PrepareIcons(data);
         _last = data;
-        if (!Samples.Demo) _history.Push(data);
-        Icons.Prepare([.. data.Cpu.Top, .. data.Ram.Top, .. data.Disk.Top, .. data.Net.Top, .. data.Gpu.Top]);
         UpdateBars(data);
         _panel?.Update(data);
     }
 
-    void Toggle(BarWindow bar, PanelKind kind, double itemCentre)
+    static void PrepareIcons(Snapshot data)
+    {
+        if (data.Cpu.Top != _last?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
+        if (data.Ram.Top != _last?.Ram.Top) Icons.Prepare(data.Ram.Top);
+        if (data.Disk.Top != _last?.Disk.Top) Icons.Prepare(data.Disk.Top);
+        if (data.Net.Top != _last?.Net.Top) Icons.Prepare(data.Net.Top);
+        if (data.Gpu.Top != _last?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+    }
+
+    static void Toggle(BarWindow bar, PanelKind kind, double itemCentre)
     {
         // The click that opens a panel may first have closed it, by taking its focus.
         bool same = (_panel is not null && _kind == kind) || (_justClosed.Kind == kind && Environment.TickCount64 - _justClosed.Time < 300);
         _popup?.Close();
         if (same || _last is null) return;
 
-        var view = new PanelView(kind, _history, new PanelActions(
+        Sampler.IsWatched = true;
+        Sampler.WatchTraffic = kind == PanelKind.Net;
+        if (!Samples.Demo)
+        {
+            // The programs were read up to five seconds ago.
+            var now = Sampler.Refresh();
+            PrepareIcons(now);
+            _last = now;
+        }
+        var view = new PanelView(kind, History, new PanelActions(
             StorageSettings: Installation.OpenStorageSettings,
             NetworkSettings: Installation.OpenNetworkSettings,
             WifiPermission: () => { },
-            ResetTotals: _sampler.ResetNetworkTotals,
-            RefreshIp: _sampler.RefreshPublicIp,
+            ResetTotals: Sampler.ResetNetworkTotals,
+            RefreshIp: Sampler.RefreshPublicIp,
             Elevate: () => { },
-            Update: _updater.Run,
-            UpdateLabel: () => _updater.Label,
+            Update: Updater.Run,
+            UpdateLabel: () => Updater.Label,
             CanEnd: Tasks.CanEnd,
             End: Tasks.End));
         view.Update(_last);
-        var popup = Open(bar, view, itemCentre);
+        var popup = Prepare(bar, view, itemCentre);
         (_panel, _kind) = (view, kind);
-        _sampler.WatchTraffic = kind == PanelKind.Net;
         popup.Left += () => _justClosed = (kind, Environment.TickCount64);
+        popup.Open();
     }
 
-    void OpenMenu(BarWindow bar)
+    static void OpenMenu(BarWindow bar)
     {
         _popup?.Close();
-        Open(bar, new MenuView(
+        Prepare(bar, new MenuView(
         [
             ("Lancer au démarrage", Installation.Autostart, () => { Installation.Autostart = !Installation.Autostart; _popup?.Close(); }),
             ("Quitter", false, Quit),
-        ]), bar.View.Width / 2);
+        ]), bar.View.Width / 2).Open();
     }
 
-    PopupWindow Open(BarWindow bar, View view, double centre)
+    static PopupWindow Prepare(BarWindow bar, View view, double centre)
     {
-        var popup = _popup = new PopupWindow(view);
-        popup.Closed += (_, _) =>
+        var popup = _popup = new PopupWindow(view, bar, centre);
+        popup.Closed += () =>
         {
             if (_popup != popup) return;
             _popup = null;
             _panel = null;
-            _sampler.WatchTraffic = false;
+            Sampler.IsWatched = Sampler.WatchTraffic = false;
         };
-        popup.ShowBy(bar, centre);
         return popup;
     }
 }

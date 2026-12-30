@@ -172,6 +172,9 @@ public static unsafe class Letters
 
     public static double Baseline(TextStyle st) => Of(st).Baseline(st.Size);
 
+    /// <summary>The place of a baseline as WPF gets it, from the top of the line: a half pixel may then round the other way.</summary>
+    public static double ByTop(double y, TextStyle st) => y - Baseline(st) + Baseline(st);
+
     static int ToIdeal(double v) => v > 0 ? Math.Max(1, (int)Math.Round(v * Ideal)) : (int)Math.Round(v * Ideal);
 
     static double ToReal(double ideal) => ideal > 0 ? Math.Max(ideal * (1 / Ideal), 1 / Ideal) : ideal * (1 / Ideal);

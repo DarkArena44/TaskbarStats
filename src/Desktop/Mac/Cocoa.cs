@@ -8,7 +8,7 @@ internal static unsafe class Cocoa
     private const string ObjC = "/usr/lib/libobjc.A.dylib", CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
     [StructLayout(LayoutKind.Sequential)] public struct Area { public double X, Y, Width, Height; public readonly double Top => Y + Height; }
-    [StructLayout(LayoutKind.Sequential)] private struct Spot { public double X, Y; }
+    [StructLayout(LayoutKind.Sequential)] public struct Spot { public double X, Y; }
 
     [DllImport(ObjC)] private static extern nint objc_getClass(string name);
     [DllImport(ObjC)] private static extern nint sel_registerName(string name);
@@ -21,8 +21,18 @@ internal static unsafe class Cocoa
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern byte SendBool(nint o, nint selector, nint a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendSpot(nint o, nint selector, Spot a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendNumber(nint o, nint selector, double a);
-    [DllImport(CoreGraphics)] private static extern nint CGWindowListCopyWindowInfo(uint options, uint window);
-    [DllImport(CoreGraphics)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool CGRectMakeWithDictionaryRepresentation(nint dictionary, out Area area);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern Spot GetSpot(nint o, nint selector);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern double GetNumber(nint o, nint selector);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendArea(nint o, nint selector, Area a);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern void SendArea(nint o, nint selector, Area a, nint b);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendArea(nint o, nint selector, Area a, nint b, nint c, byte d);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendArea(nint o, nint selector, Area a, nint b, nint c, nint d);
+    [DllImport(ObjC)] private static extern nint objc_allocateClassPair(nint parent, string name, nint extra);
+    [DllImport(ObjC)] private static extern void objc_registerClassPair(nint c);
+    [DllImport(ObjC)] private static extern byte class_addMethod(nint c, nint selector, nint function, string types);
+    [DllImport(CoreGraphics)] private static extern nint CGWindowListCreate(uint options, uint window);
+    [DllImport(CoreGraphics)] private static extern nint CGWindowListCreateDescriptionFromArray(nint windows);
+    [DllImport(CoreGraphics)] private static extern byte CGRectMakeWithDictionaryRepresentation(nint dictionary, Area* area);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint o, nint selector);
     [DllImport(ObjC, EntryPoint = "objc_msgSend_stret")] private static extern void GetArea(out Area area, nint o, nint selector);
 
@@ -32,7 +42,29 @@ internal static unsafe class Cocoa
     public static nint Call(nint o, string selector, nint a, nint b) => Send(o, sel_registerName(selector), a, b);
     public static nint Call(nint o, string selector, nint a, nint b, nint c) => Send(o, sel_registerName(selector), a, b, c);
 
-    private static Area AreaOf(nint o, string selector)
+    public static double Number(nint o, string selector) => GetNumber(o, sel_registerName(selector));
+    public static Spot SpotOf(nint o, string selector) => GetSpot(o, sel_registerName(selector));
+    public static nint Call(nint o, string selector, Area a, nint b, nint c, bool d) => SendArea(o, sel_registerName(selector), a, b, c, d ? (byte)1 : (byte)0);
+    public static nint Call(nint o, string selector, Area a, nint b, nint c, nint d) => SendArea(o, sel_registerName(selector), a, b, c, d);
+    public static void Call(nint o, string selector, Area a, nint b) => SendArea(o, sel_registerName(selector), a, b);
+    public static void Set(nint o, string selector, double value) => SendNumber(o, sel_registerName(selector), value);
+
+    /// <summary>A class of Objective-C whose methods are functions of this app.</summary>
+    public static nint Subclass(string name, string parent, params ReadOnlySpan<(string Selector, nint Function, string Types)> methods)
+    {
+        nint c = objc_allocateClassPair(Class(parent), name, 0);
+        foreach (var (selector, function, types) in methods) class_addMethod(c, sel_registerName(selector), function, types);
+        objc_registerClassPair(c);
+        return c;
+    }
+
+    /// <summary>Lives until the pool in use is emptied.</summary>
+    public static nint String(string text)
+    {
+        fixed (byte* p = System.Text.Encoding.UTF8.GetBytes(text + "\0")) return Call(Class("NSString"), "stringWithUTF8String:", (nint)p);
+    }
+
+    public static Area AreaOf(nint o, string selector)
     {
         if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return GetArea(o, sel_registerName(selector));
         GetArea(out var area, o, sel_registerName(selector)); // Intel returns big structures through another function
@@ -50,7 +82,7 @@ internal static unsafe class Cocoa
     public static List<Place> Places()
     {
         var places = new List<Place>();
-        nint pool = objc_autoreleasePoolPush(), windows = CGWindowListCopyWindowInfo(1 /* on screen */, 0);
+        nint pool = objc_autoreleasePoolPush(), windows = MenuBars();
         try
         {
             nint screens = Call(Class("NSScreen"), "screens");
@@ -73,14 +105,50 @@ internal static unsafe class Cocoa
         }
     }
 
+    private static readonly Dictionary<nint, int> Others = []; // windows that are no menu bar, and how often they were looked at
+    private static nint[] _wanted = new nint[64];
+
+    private static bool IsMenuBar(nint window) => Native.Number(window, "kCGWindowLayer") is 24 /* NSMainMenuWindowLevel */;
+
+    /// <summary>What the system tells about the menu bars on the screens, and maybe other windows. The caller releases it. The details of all windows, five times a second, would be most of the work of this app.</summary>
+    private static nint MenuBars()
+    {
+        nint all = CGWindowListCreate(1 /* on screen */, 0);
+        if (all == 0) return 0;
+        int count = 0;
+        nint total = Native.CFArrayGetCount(all);
+        if (Others.Count > 2 * total + 100) Others.Clear();
+        for (nint i = 0; i < total; i++)
+        {
+            nint window = Native.CFArrayGetValueAtIndex(all, i);
+            // A new window may still change its level.
+            if (Others.GetValueOrDefault(window) >= 10) continue;
+            if (count == _wanted.Length) Array.Resize(ref _wanted, count * 2);
+            _wanted[count++] = window;
+        }
+        Native.CFRelease(all);
+        if (count == 0) return 0;
+        nint list, windows;
+        fixed (nint* p = _wanted) list = Native.CFArrayCreate(0, p, count, 0);
+        windows = CGWindowListCreateDescriptionFromArray(list);
+        Native.CFRelease(list);
+        for (nint i = 0; windows != 0 && i < Native.CFArrayGetCount(windows); i++)
+        {
+            nint window = Native.CFArrayGetValueAtIndex(windows, i);
+            if (!IsMenuBar(window) && Native.Number(window, "kCGWindowNumber") is { } number) Others[(nint)number] = Others.GetValueOrDefault((nint)number) + 1;
+        }
+        return windows;
+    }
+
     /// <summary>Its height. With an app in full screen, it waits above the screen until the mouse comes to the top.</summary>
     private static double MenuBar(nint windows, double x, double y, double width)
     {
         for (nint i = 0; windows != 0 && i < Native.CFArrayGetCount(windows); i++)
         {
             nint window = Native.CFArrayGetValueAtIndex(windows, i);
-            if (Native.Number(window, "kCGWindowLayer") != 24 /* NSMainMenuWindowLevel */) continue;
-            if (!CGRectMakeWithDictionaryRepresentation(Native.CFDictionaryGetValue(window, Native.Key("kCGWindowBounds")), out var bar)) continue;
+            if (!IsMenuBar(window)) continue;
+            Area bar;
+            if (CGRectMakeWithDictionaryRepresentation(Native.CFDictionaryGetValue(window, Native.Key("kCGWindowBounds")), &bar) == 0) continue;
             if (Math.Abs(bar.X - x) < 2 && Math.Abs(bar.Width - width) < 2 && bar.Height is > 10 and < 80 && bar.Y > y - bar.Height / 2 && bar.Y < y + 2) return bar.Height;
         }
         return 0;
@@ -113,8 +181,6 @@ internal static unsafe class Cocoa
     }
 
     // ---- windows ----
-
-    public static void MoveTopLeft(nint window, double x, double top) => SendSpot(window, sel_registerName("setFrameTopLeftPoint:"), new Spot { X = x, Y = top });
 
     /// <summary>On every desktop, also those of the apps in full screen.</summary>
     public static void MakeStrip(nint window)
@@ -157,7 +223,7 @@ internal static unsafe class Cocoa
     }
 
     [UnmanagedCallersOnly]
-    private static void Clicked(nint block, nint e) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _clickedElsewhere?.Invoke());
+    private static void Clicked(nint block, nint e) => UI.Ui.Post(() => _clickedElsewhere?.Invoke());
 
     // ---- files ----
 
@@ -180,9 +246,7 @@ internal static unsafe class Cocoa
         nint pool = objc_autoreleasePoolPush();
         try
         {
-            nint text;
-            fixed (byte* p = System.Text.Encoding.UTF8.GetBytes(path + "\0")) text = Call(Class("NSString"), "stringWithUTF8String:", (nint)p);
-            nint icon = Call(Call(Class("NSWorkspace"), "sharedWorkspace"), "iconForFile:", text);
+            nint icon = Call(Call(Class("NSWorkspace"), "sharedWorkspace"), "iconForFile:", String(path));
             if (icon == 0) return null;
             var size = new Area { Width = 32, Height = 32 };
             nint image = Call(icon, "CGImageForProposedRect:context:hints:", (nint)(&size), 0, 0);
@@ -192,15 +256,5 @@ internal static unsafe class Cocoa
             return Native.Data(png);
         }
         finally { objc_autoreleasePoolPop(pool); }
-    }
-}
-
-internal static class AppIcon
-{
-    public static Stream? Read(string path)
-    {
-        // The parts of an application show the icon of the whole.
-        int app = path.IndexOf(".app/", StringComparison.Ordinal);
-        return Cocoa.Icon(app < 0 ? path : path[..(app + 4)]) is { Length: > 0 } png ? new MemoryStream(png) : null;
     }
 }

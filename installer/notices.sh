@@ -3,8 +3,8 @@
 cd "$(dirname "$0")/.."
 packages=${NUGET_PACKAGES:-$HOME/.nuget/packages}
 part() { printf '\n----------------------------------------\n%s\n\n' "$1"; cat "$2"; }
-for file in licenses/{Avalonia,MicroCom,Tmds.DBus,Selawik}.txt; do part "$(basename "$file" .txt)" "$file"; done
-for pack in "microsoft.netcore.app.runtime.$1" skiasharp harfbuzzsharp skiasharp.nativeassets.macos harfbuzzsharp.nativeassets.macos; do
+for file in licenses/{Avalonia,Selawik}.txt; do part "$(basename "$file" .txt)" "$file"; done
+for pack in "microsoft.netcore.app.runtime.nativeaot.$1" skiasharp.nativeassets.macos harfbuzzsharp.nativeassets.macos; do
     folder=$(ls -td "$packages/$pack"/*/ | head -1)
     found=
     for file in "$folder"*; do

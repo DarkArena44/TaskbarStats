@@ -6,7 +6,8 @@ namespace TaskbarStats.Mac;
 internal static unsafe class Native
 {
     private const string System = "/usr/lib/libSystem.B.dylib", CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        IOKit = "/System/Library/Frameworks/IOKit.framework/IOKit", CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+        IOKit = "/System/Library/Frameworks/IOKit.framework/IOKit", CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+        SystemConfiguration = "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration";
 
     // ---- system ----
 
@@ -21,6 +22,40 @@ internal static unsafe class Native
     [DllImport(System)] public static extern int proc_pid_rusage(int pid, int flavor, byte* usage);
     [DllImport(System)] public static extern int kill(int pid, int signal);
     [DllImport(System)] public static extern int proc_pidpath(int pid, byte* path, uint size);
+
+    // ---- network ----
+
+    public const int Inet = 2, Inet6 = 30;
+    [StructLayout(LayoutKind.Sequential)] public struct InterfaceAddress { public InterfaceAddress* Next; public nint Name; public uint Flags; public byte* Address; }
+
+    [DllImport(System)] public static extern int socket(int family, int kind, int protocol);
+    [DllImport(System)] public static extern int connect(int socket, byte* address, uint size);
+    [DllImport(System)] public static extern int getsockname(int socket, byte* address, uint* size);
+    [DllImport(System)] public static extern int setsockopt(int socket, int level, int option, void* value, uint size);
+    [DllImport(System)] public static extern int close(int file);
+    [DllImport(System)] public static extern int getifaddrs(InterfaceAddress** all);
+    [DllImport(System)] public static extern void freeifaddrs(InterfaceAddress* all);
+    [DllImport(System)] public static extern int sysctl(int* name, uint length, byte* value, nint* size, nint newValue, nint newSize);
+    [DllImport(System)] public static extern nint dispatch_get_global_queue(nint priority, nuint flags);
+    [DllImport(SystemConfiguration)] public static extern nint SCDynamicStoreCreate(nint allocator, nint name, delegate* unmanaged<nint, nint, nint, void> changed, nint context);
+    [DllImport(SystemConfiguration)] public static extern byte SCDynamicStoreSetNotificationKeys(nint store, nint keys, nint patterns);
+    [DllImport(SystemConfiguration)] public static extern byte SCDynamicStoreSetDispatchQueue(nint store, nint queue);
+    [DllImport(SystemConfiguration)] private static extern nint SCDynamicStoreCopyProxies(nint store);
+
+    /// <summary>The proxy that the user has set for this address, "" for none.</summary>
+    public static string Proxy(string address)
+    {
+        nint settings = SCDynamicStoreCopyProxies(0);
+        if (settings == 0) return "";
+        try
+        {
+            string kind = address.StartsWith("https:", StringComparison.Ordinal) ? "HTTPS" : "HTTP";
+            if (Number(settings, kind + "Enable") is 1 && Text(CFDictionaryGetValue(settings, Key(kind + "Proxy"))) is { Length: > 0 } host) return $"http://{host}:{Number(settings, kind + "Port") ?? 80}";
+            if (Number(settings, "SOCKSEnable") is 1 && Text(CFDictionaryGetValue(settings, Key("SOCKSProxy"))) is { Length: > 0 } other) return $"socks5h://{other}:{Number(settings, "SOCKSPort") ?? 1080}";
+            return "";
+        }
+        finally { CFRelease(settings); }
+    }
 
     /// <summary>The variable behind the mach_task_self() macro.</summary>
     public static readonly uint Task = *(uint*)NativeLibrary.GetExport(NativeLibrary.Load(System), "mach_task_self_");
@@ -48,9 +83,11 @@ internal static unsafe class Native
     [DllImport(CoreFoundation)] private static extern nint CFStringCreateWithCharacters(nint allocator, char* text, nint length);
     [DllImport(CoreFoundation)] private static extern nint CFStringGetLength(nint s);
     [DllImport(CoreFoundation)] private static extern void CFStringGetCharacters(nint s, Range range, char* text);
-    [DllImport(CoreFoundation)] private static extern bool CFNumberGetValue(nint number, nint type, long* value);
+    [DllImport(CoreFoundation)] private static extern byte CFNumberGetValue(nint number, nint type, long* value);
     [DllImport(CoreFoundation)] public static extern nint CFDictionaryGetValue(nint dictionary, nint key);
     [DllImport(CoreFoundation)] public static extern nint CFDictionaryCreateMutableCopy(nint allocator, nint capacity, nint dictionary);
+    [DllImport(CoreFoundation)] private static extern nint CFNumberCreate(nint allocator, nint type, void* value);
+    [DllImport(CoreFoundation)] public static extern nint CFArrayCreate(nint allocator, nint* values, nint count, nint callBacks);
     [DllImport(CoreFoundation)] private static extern nint CFDictionaryCreateMutable(nint allocator, nint capacity, nint keyCallBacks, nint valueCallBacks);
     [DllImport(CoreFoundation)] private static extern void CFDictionarySetValue(nint dictionary, nint key, nint value);
     [DllImport(CoreFoundation)] public static extern nint CFArrayGetCount(nint array);
@@ -92,8 +129,23 @@ internal static unsafe class Native
     public static double? NumberOf(nint value)
     {
         long number;
-        return value != 0 && CFNumberGetValue(value, 4 /* SInt64 */, &number) ? number : null;
+        return value != 0 && CFNumberGetValue(value, 4 /* SInt64 */, &number) != 0 ? number : null;
     }
+
+    /// <summary>The caller releases it.</summary>
+    public static nint Numbers(params ReadOnlySpan<(string Key, int Value)> all)
+    {
+        nint numbers = Table();
+        foreach (var (key, value) in all)
+        {
+            nint number = CFNumberCreate(0, 3 /* SInt32 */, &value);
+            CFDictionarySetValue(numbers, Key(key), number);
+            CFRelease(number);
+        }
+        return numbers;
+    }
+
+    private static nint Table() => CFDictionaryCreateMutable(0, 0, Export("kCFTypeDictionaryKeyCallBacks"), Export("kCFTypeDictionaryValueCallBacks"));
 
     // ---- hardware registry ----
 
@@ -101,6 +153,7 @@ internal static unsafe class Native
     [DllImport(IOKit)] private static extern int IOServiceGetMatchingServices(uint port, nint matching, out uint iterator);
     [DllImport(IOKit)] private static extern uint IOIteratorNext(uint iterator);
     [DllImport(IOKit)] public static extern int IOObjectRelease(uint o);
+    [DllImport(IOKit)] public static extern int IORegistryEntryGetRegistryEntryID(uint entry, ulong* id);
     [DllImport(IOKit)] private static extern nint IORegistryEntryCreateCFProperty(uint entry, nint key, nint allocator, uint options);
     [DllImport(IOKit)] private static extern nint IORegistryEntrySearchCFProperty(uint entry, string plane, nint key, nint allocator, uint options);
     [DllImport(IOKit)] private static extern int IORegistryEntryGetChildIterator(uint entry, string plane, out uint iterator);
@@ -123,7 +176,7 @@ internal static unsafe class Native
     /// <summary>Services of any kind where this property is true.</summary>
     public static List<uint> ServicesWith(string property)
     {
-        nint matching = IOServiceMatching("IOService"), wanted = CFDictionaryCreateMutable(0, 0, Export("kCFTypeDictionaryKeyCallBacks"), Export("kCFTypeDictionaryValueCallBacks"));
+        nint matching = IOServiceMatching("IOService"), wanted = Table();
         nint yes = *(nint*)Export("kCFBooleanTrue");
         CFDictionarySetValue(wanted, Key(property), yes);
         CFDictionarySetValue(matching, Key("IOPropertyMatch"), wanted);

@@ -3,8 +3,13 @@ namespace TaskbarStats.UI;
 /// <summary>What a window shows. Sizes and places are in units of 1/96 inch.</summary>
 public abstract class View
 {
-    public double Width { get; protected set; }
-    public double Height { get; protected set; }
+    public double Width { get => Whole(field); protected set; }
+    public double Height { get => Whole(field); protected set; }
+
+    /// <summary>When it is not 0, the size is a multiple of this, such as one pixel.</summary>
+    public double Unit { get; set; }
+
+    double Whole(double size) => Unit > 0 ? Math.Ceiling(size / Unit - 1e-6) * Unit : size;
 
     /// <summary>What a screen reader says.</summary>
     public string Description { get; private set; } = "";

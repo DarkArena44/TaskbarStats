@@ -7,7 +7,7 @@ public sealed record PanelActions(Action StorageSettings, Action NetworkSettings
     Func<ProcessStat, bool> CanEnd, Func<ProcessStat, bool> End);
 
 /// <summary>One popup. Coordinates are pixels of the 2x screenshots, relative to the panel's top-left corner.</summary>
-public sealed partial class PanelView(PanelKind kind, Histories history, PanelActions actions)
+public sealed class PanelView(PanelKind kind, Histories history, PanelActions actions) : View
 {
     public const double PanelWidth = 592;
     const double Left = 16, Right = 576, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
@@ -25,7 +25,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     (int, long)? _aimed;
     Rect _update;
     Snapshot? _data;
-    double _scroll;
+    double _scroll, _maxHeight = double.PositiveInfinity;
 
     /// <summary>Height of the whole content, in screenshot pixels.</summary>
     public double ContentHeight { get; private set; } = 1200;
@@ -40,13 +40,17 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         ContentHeight = Draw(new Px(null, 1), data);
         _targets.Clear();
         Say(Describe(data));
-        InvalidateMeasure();
+        Fit(_maxHeight);
         InvalidateVisual();
     }
 
-    Size Wanted(Size available) => new(PanelWidth / 2, Math.Min(ContentHeight / 2, available.Height));
+    public override void Fit(double maxHeight)
+    {
+        _maxHeight = maxHeight;
+        (Width, Height) = (PanelWidth / 2, Math.Min(ContentHeight / 2, maxHeight));
+    }
 
-    double MaxScroll => Math.Max(0, ContentHeight - ViewHeight * 2);
+    double MaxScroll => Math.Max(0, ContentHeight - Height * 2);
 
     public void ScrollBy(double pixels)
     {
@@ -85,7 +89,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
 
     (int Row, bool Cross) At(Point? mouse)
     {
-        if (mouse is not { } p || p.Y * 2 < HeaderHeight || p.Y >= ViewHeight || p.X * 2 < Left || p.X * 2 > Right) return (-1, false);
+        if (mouse is not { } p || p.Y * 2 < HeaderHeight || p.Y >= Height || p.X * 2 < Left || p.X * 2 > Right) return (-1, false);
         double row = Math.Floor((p.Y * 2 + _scroll - _firstRow) / RowHeight + 0.5);
         return row >= 0 && row < Math.Min(_rows, _top.Length) ? ((int)row, p.X * 2 >= CrossLeft) : (-1, false);
     }
@@ -95,8 +99,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     /// <summary>The program whose cross is there.</summary>
     ProcessStat? Aim(Point p) => At(p) is (>= 0 and var row, true) && !_ended.ContainsKey(_top[row].Id) && !Locked(_top[row]) ? _top[row] : null;
 
-    /// <summary>Null when the mouse leaves. Returns whether a click would do something.</summary>
-    bool Hover(Point? mouse)
+    public override bool MouseMove(Point? mouse)
     {
         _mouse = mouse;
         if (At(mouse) != _hover) InvalidateVisual();
@@ -106,9 +109,9 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     /// <summary>For the pictures.</summary>
     internal void PointAt(int row) => _mouse = new Point(CrossLeft / 2 + 10, (_firstRow + row * RowHeight - _scroll) / 2);
 
-    void Press(Point p) => _aimed = Aim(p)?.Id;
+    public override void MouseDown(Point p) => _aimed = Aim(p)?.Id;
 
-    void Release(Point p)
+    public override void MouseUp(Point p)
     {
         var aimed = _aimed;
         _aimed = null;
@@ -137,10 +140,11 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         return 40;
     }
 
-    void Draw(Px p, double dpi)
+    public override void Paint(Canvas canvas, double dpi)
     {
         if (_data is null) return;
-        double h = ViewHeight * 2;
+        var p = new Px(canvas, dpi);
+        double h = Height * 2;
         _scroll = Math.Clamp(_scroll, 0, MaxScroll);
         _targets.Clear();
         _hover = At(_mouse);

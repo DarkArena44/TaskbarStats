@@ -9,7 +9,11 @@ version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 work=dist/mac app=dist/mac/TaskbarStats.app
 rm -rf "$work"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/app.iconset"
 
-dotnet publish src/Desktop/TaskbarStats.Desktop.csproj -c Release -r "osx-$cpu" -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$app/Contents/MacOS" --nologo "$@"
+dotnet publish src/Desktop/TaskbarStats.Desktop.csproj -c Release -r "osx-$cpu" -o "$app/Contents/MacOS" --nologo "$@"
+rm -rf "$app"/Contents/MacOS/*.dSYM
+# The libraries come for both processors.
+for file in "$app"/Contents/MacOS/*.dylib; do lipo "$file" -thin "${cpu/x64/x86_64}" -output "$file"; done
+ls -l "$app/Contents/MacOS"
 
 for size in 16 32 128 256; do
     sips -z $size $size installer/mac/icon.png --out "$work/app.iconset/icon_${size}x$size.png" > /dev/null

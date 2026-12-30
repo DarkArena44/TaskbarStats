@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using TaskbarStats.Mac;
 
 namespace TaskbarStats.Metrics;
 
 public sealed class Sampler : IDisposable
 {
     private readonly object _lock = new();
+    private readonly Machine _machine = new();
     private readonly ProcessTable _processes = new();
     private readonly NetCollector _net = new();
     private CpuStats _cpu = new();
@@ -12,28 +14,66 @@ public sealed class Sampler : IDisposable
     private DiskStats _disk = new();
     private NetStats _netStats = new();
     private GpuStats _gpu = new();
+    private Dictionary<int, double> _gpuLoads = [];
+    private int _samples;
+    private long _detailed;
     private bool _disposed;
 
+    /// <summary>A panel is open. Otherwise what only a panel shows is read every five seconds.</summary>
+    public volatile bool IsWatched;
+
+    /// <summary>Once a second.</summary>
     public Snapshot Sample()
     {
         lock (_lock)
         {
-            if (!_disposed)
-            {
-                var machine = Machine.Current;
-                try { _processes.Update(); }
-                catch (Exception e) { Trace.WriteLine($"Processes: {e}"); }
-                Try(() => machine.Cpu() with { Top = _processes.Top(8, p => p.Cpu) }, ref _cpu);
-                Try(() => machine.Ram() with { Top = _processes.Top(8, p => p.PrivateBytes) }, ref _ram);
-                Try(() => machine.Disk() with { Top = _processes.Top(5, p => p.ReadRate, p => p.WriteRate, skipIdle: true) }, ref _disk);
-                Try(() => _net.Sample(_processes), ref _netStats);
-                Try(() =>
-                {
-                    var (stats, load) = machine.Gpu();
-                    return stats with { Top = _processes.Top(8, p => load.GetValueOrDefault(p.Pid), skipIdle: true) };
-                }, ref _gpu);
-            }
-            return new Snapshot(_cpu, _ram, _disk, _netStats, _gpu);
+            if (_disposed) return Last;
+            bool details = IsWatched || ++_samples <= 3 || Stopwatch.GetElapsedTime(_detailed).TotalSeconds > 4.5;
+            // A tool tells about the programs of others: less often while nobody looks.
+            if (details) ReadDetails(IsWatched || _samples <= 3 ? 5_000 : 30_000);
+            Try(() => _machine.Cpu(details) with { Top = details ? CpuTop : _cpu.Top }, ref _cpu);
+            Try(() => _machine.Ram() with { Top = details ? RamTop : _ram.Top }, ref _ram);
+            Try(() => _machine.Disk() with { Top = details ? DiskTop : _disk.Top }, ref _disk);
+            Try(() => _net.Sample(_processes, details), ref _netStats);
+            Try(() => _machine.Gpu() with { Top = details ? GpuTop : _gpu.Top }, ref _gpu);
+            return Last;
+        }
+    }
+
+    /// <summary>For a panel that opens: programs and frequencies of this instant, with the rest of the last second.</summary>
+    public Snapshot Refresh()
+    {
+        lock (_lock)
+        {
+            // Speeds need some time between two readings.
+            if (_disposed || Stopwatch.GetElapsedTime(_detailed).TotalSeconds < 0.5) return Last;
+            ReadDetails(5_000);
+            Try(() => _machine.Refresh(_cpu) with { Top = CpuTop }, ref _cpu);
+            Try(() => _ram with { Top = RamTop }, ref _ram);
+            Try(() => _disk with { Top = DiskTop }, ref _disk);
+            Try(() => _netStats with { Top = _net.Tops(_processes) }, ref _netStats);
+            Try(() => _gpu with { Top = GpuTop }, ref _gpu);
+            return Last;
+        }
+    }
+
+    private Snapshot Last => new(_cpu, _ram, _disk, _netStats, _gpu);
+
+    private ProcessStat[] CpuTop => _processes.Top(8, p => p.Cpu);
+    private ProcessStat[] RamTop => _processes.Top(8, p => p.PrivateBytes);
+    private ProcessStat[] DiskTop => _processes.Top(5, p => p.ReadRate, p => p.WriteRate, skipIdle: true);
+    private ProcessStat[] GpuTop => _processes.Top(8, p => _gpuLoads.GetValueOrDefault(p.Pid), skipIdle: true);
+
+    private void ReadDetails(int othersEvery)
+    {
+        _detailed = Stopwatch.GetTimestamp();
+        try { _processes.Update(othersEvery); }
+        catch (Exception e) { Trace.WriteLine($"Processes: {e}"); }
+        try { _gpuLoads = _machine.GpuLoads(); }
+        catch (Exception e)
+        {
+            _gpuLoads = [];
+            Trace.WriteLine($"Graphics: {e}");
         }
     }
 
@@ -48,7 +88,7 @@ public sealed class Sampler : IDisposable
         }
     }
 
-    /// <summary>The traffic of each process costs a tool started every second or two: only while someone looks at it.</summary>
+    /// <summary>The traffic of each process.</summary>
     public bool WatchTraffic { set => _net.Watching = value; }
 
     public void ResetNetworkTotals() => _net.ResetTotals();
@@ -62,7 +102,6 @@ public sealed class Sampler : IDisposable
             if (_disposed) return;
             _disposed = true;
             _net.Dispose();
-            Machine.Current.Dispose();
         }
     }
 }

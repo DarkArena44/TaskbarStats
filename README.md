@@ -119,7 +119,7 @@ Non. Elle contacte seulement Cloudflare, pour mesurer la latence et trouver ton 
 <summary><b>Comment compiler l'app moi-même ?</b></summary>
 <br>
 
-Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download).
+Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download), avec les outils C++ de Visual Studio sur Windows ou ceux de Xcode sur Mac.
 
 - **Windows :** installe [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 ou plus récent, puis lance `build.ps1`.
 - **macOS :** lance `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh` (ajoute `x64` pour un Mac Intel).

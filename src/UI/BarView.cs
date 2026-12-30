@@ -1,7 +1,7 @@
 namespace TaskbarStats.UI;
 
 /// <summary>The strip shown in the taskbar. Coordinates are pixels of the 2x screenshot.</summary>
-public sealed partial class BarView
+public sealed class BarView : View
 {
     const double BarWidth = 540, BarHeight = 60, LargeGap = 24, LargeScale = 1.25;
 
@@ -18,6 +18,8 @@ public sealed partial class BarView
 
     /// <summary>Second argument: centre of the clicked item, in this view's units.</summary>
     public event Action<PanelKind, double>? Clicked;
+
+    public BarView() => Large = false;
 
     /// <summary>Bigger text, and more room between the items.</summary>
     public bool Large
@@ -64,7 +66,7 @@ public sealed partial class BarView
         InvalidateVisual();
     }
 
-    void Click(Point p)
+    public override void MouseUp(Point p)
     {
         double x = p.X * 2 / Zoom;
         foreach (var (kind, left, right) in Zones)
@@ -78,8 +80,9 @@ public sealed partial class BarView
         }
     }
 
-    void Draw(Px p)
+    public override void Paint(Canvas canvas, double dpi)
     {
+        var p = new Px(canvas, dpi * Zoom);
         p.Zoom(Zoom / 2);
         // Alpha 1: invisible, but it receives the clicks between the letters.
         p.Box(0, 0, BarWidth + 4 * Gap, BarHeight, 0, Px.Brush("#01000000"));

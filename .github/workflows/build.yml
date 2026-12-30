@@ -68,8 +68,6 @@ jobs:
           - { cpu: arm64, runner: macos-latest, file: TaskbarStats-macOS.dmg }
           - { cpu: x64, runner: macos-15-intel, file: TaskbarStats-macOS-Intel.dmg }
     runs-on: ${{ matrix.runner }}
-    env:
-      AVALONIA_TELEMETRY_OPTOUT: 1
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5

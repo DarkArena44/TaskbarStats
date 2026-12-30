@@ -21,7 +21,7 @@ internal static unsafe class Probes
     /// <summary>Null when the probe found nothing or fell.</summary>
     public static double[]? Ask(string name)
     {
-        string answer = Metrics.Machine.Run(Environment.ProcessPath!, "--probe", name).Trim();
+        string answer = Tool.Run(Environment.ProcessPath!, "--probe", name).Trim();
         return answer == "" ? null : answer.Split(' ').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
     }
 

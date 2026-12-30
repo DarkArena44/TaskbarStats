@@ -1,48 +1,11 @@
-using Avalonia.Controls;
-using Avalonia.Controls.Platform;
-using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Templates;
-using Avalonia.Input;
-using Avalonia.Platform;
+using TaskbarStats.Mac;
 
 namespace TaskbarStats.UI;
-
-static class Scaling
-{
-    /// <summary>For pictures, which have no screen.</summary>
-    public static double? Forced;
-
-    public static double Of(Visual view) => Forced ?? TopLevel.GetTopLevel(view)?.RenderScaling ?? 1;
-}
-
-/// <summary>A window without frame that shows one view.</summary>
-public abstract class PlainWindow : Window
-{
-    protected PlainWindow(View view)
-    {
-        Title = "TaskbarStats";
-        // The app has no theme: a window is only its content.
-        Template = new FuncControlTemplate<Window>((window, _) => new ContentPresenter { Background = Brushes.Transparent, [!ContentPresenter.ContentProperty] = window[!ContentProperty] });
-        WindowDecorations = WindowDecorations.None;
-        CanResize = false;
-        ShowInTaskbar = false;
-        Topmost = true;
-        Background = Brushes.Transparent;
-        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        Content = view;
-    }
-
-    /// <summary>The window of macOS itself.</summary>
-    protected nint Native => (TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? 0;
-}
 
 /// <summary>The strip: at the top of a Mac under its camera, in the menu bar when the screen has no notch.</summary>
 public sealed class BarWindow : PlainWindow
 {
     bool _pressed, _prepared;
-    Mac.Cocoa.Place _place;
 
     /// <summary>Room for the menus of the apps that have many. macOS does not say where they end.</summary>
     const double Menus = 660;
@@ -52,63 +15,52 @@ public sealed class BarWindow : PlainWindow
 
     public BarWindow() : this(new BarView()) { }
 
-    BarWindow(BarView view) : base(view)
-    {
-        View = view;
-        View.Cursor = new Cursor(StandardCursorType.Hand);
-        ShowActivated = false;
-    }
+    BarWindow(BarView view) : base(view) => View = view;
 
-    /// <summary>Black and round at the bottom, as if the camera of the Mac were longer.</summary>
-    internal static void NotchBackdrop(Px p, double width, double height) => p.Box(0, -20, width, height + 20, 12, Px.Brush("#000000"));
+    internal Cocoa.Place Screen { get; private set; }
 
-    internal Mac.Cocoa.Place Place => _place;
-
-    /// <summary>In points of macOS.</summary>
     internal double Left { get; private set; }
 
     /// <summary>
     /// In the menu bar of a Mac, or under its camera when that is in the way. Comes and goes with the menu bar.
     /// In the middle, or on a small screen between the menus and the icons.
     /// </summary>
-    internal void Follow(Mac.Cocoa.Place place, double icons)
+    internal void Follow(Cocoa.Place screen, double icons)
     {
-        if (!IsVisible) Show();
-        if (Native == 0) return;
-        if (!_prepared) Mac.Cocoa.MakeStrip(Native);
-        if (!_prepared || place.Menu > 0 != _place.Menu > 0) Mac.Cocoa.Reveal(Native, place.Menu > 0);
-        _prepared = true;
-        if (place.Menu > 0)
+        bool appears = screen.Menu > 0 && !(Screen.Menu > 0);
+        if (!_prepared) Cocoa.MakeStrip(Handle);
+        if (!_prepared || screen.Menu > 0 != Screen.Menu > 0) Cocoa.Reveal(Handle, screen.Menu > 0);
+        if (screen.Camera > 0 != Screen.Camera > 0) Redraw();
+        Screen = screen;
+        if (screen.Menu > 0)
         {
-            double shrink = place.Camera > 0 ? 1 : Math.Min(1, place.Menu / BarView.SmallSize.Height);
+            double shrink = screen.Camera > 0 ? 1 : Math.Min(1, screen.Menu / BarView.SmallSize.Height);
             if (View.Shrink != shrink) View.Shrink = shrink;
-            View.Backdrop = place.Camera > 0 ? NotchBackdrop : null;
-            double left = (place.Screen.Width - View.Width) / 2;
-            if (place.Camera <= 0) left = Math.Max(0, Math.Min(Math.Max(left, Menus), place.Screen.Width - icons - View.Width));
-            Left = Math.Round(place.Screen.X + left);
-            Mac.Cocoa.MoveTopLeft(Native, Left, place.Screen.Top - place.Camera);
+            double left = (screen.Screen.Width - View.Width) / 2;
+            if (screen.Camera <= 0) left = Math.Max(0, Math.Min(Math.Max(left, Menus), screen.Screen.Width - icons - View.Width));
+            Left = Math.Round(screen.Screen.X + left);
+            Place();
         }
-        _place = place;
+        if (!_prepared) Show(false);
+        _prepared = true;
     }
 
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    protected override void Place() => Move(Left, Screen.Screen.Top - Screen.Camera);
+
+    /// <summary>Black and round at the bottom, as if the camera of the Mac were longer.</summary>
+    protected override void PaintBackdrop(Canvas canvas, double dpi)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) _pressed = true;
+        if (Screen.Camera > 0) new Px(canvas, dpi).Box(0, -20, View.Width, View.Height + 20, 12, Px.Brush("#000000"));
     }
 
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    protected override void OnMouseDown(Point place) => _pressed = true;
+
+    protected override void OnMouseUp(Point place, bool left, bool menu)
     {
-        // A click with the control key is a right click.
-        bool menu = e.InitialPressMouseButton == MouseButton.Right || e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (menu)
-        {
-            _pressed = false;
-            MenuAsked?.Invoke();
-            return;
-        }
-        if (e.InitialPressMouseButton != MouseButton.Left || !_pressed) return;
+        bool pressed = _pressed;
         _pressed = false;
-        View.ClickAt(e.GetPosition(View));
+        if (menu) MenuAsked?.Invoke();
+        else if (pressed) View.MouseUp(place);
     }
 }
 
@@ -116,56 +68,50 @@ public sealed class BarWindow : PlainWindow
 public sealed class PopupWindow : PlainWindow
 {
     const double Gap = 8;
-    readonly View _view;
-    bool _closing;
+    readonly BarWindow _bar;
+    readonly double _centre;
 
     /// <summary>The user went elsewhere.</summary>
     public event Action? Left;
 
-    public PopupWindow(View view) : base(view)
+    /// <summary>"centre" is in the strip, in its units.</summary>
+    public PopupWindow(View view, BarWindow bar, double centre) : base(view) => (_bar, _centre) = (bar, centre);
+
+    public void Open()
     {
-        _view = view;
-        Closing += (_, _) => _closing = true;
-        Deactivated += (_, _) => Leave();
-        Mac.Cocoa.WatchClicks(Leave);
+        Cocoa.WatchClicks(Leave);
+        Cocoa.MakePopup(Handle);
+        Place();
+        Show(true);
     }
 
     void Leave()
     {
-        if (_closing) return;
+        if (IsClosed || IsClosing) return;
         Left?.Invoke();
         Close();
     }
 
-    /// <summary>"centre" is in the strip, in its units.</summary>
-    public void ShowBy(BarWindow bar, double centre)
+    protected override void OnLostFocus() => Leave();
+
+    protected override void Place()
     {
-        PlaceUnder(bar, centre);
-        SizeChanged += (_, _) => PlaceUnder(bar, centre);
-        Opened += (_, _) => PlaceUnder(bar, centre);
-        Show();
-        Activate();
+        var s = _bar.Screen;
+        double top = Math.Min(s.Screen.Top - s.Camera - _bar.View.Height, s.Free.Top) - Gap;
+        Content.Fit(Math.Max(100, top - s.Free.Y - Gap));
+        double width = Content.Width, left = _bar.Left + _centre - width / 2;
+        Move(Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);
     }
 
-    void PlaceUnder(BarWindow bar, double centre)
-    {
-        var s = bar.Place;
-        double top = Math.Min(s.Screen.Top - s.Camera - bar.View.Height, s.Free.Top) - Gap;
-        _view.MaxHeight = Math.Max(100, top - s.Free.Y - Gap);
-        _view.Measure(Size.Infinity);
-        double width = _view.DesiredSize.Width, left = bar.Left + centre - width / 2;
-        if (Native == 0) return;
-        Mac.Cocoa.MakePopup(Native);
-        Mac.Cocoa.MoveTopLeft(Native, Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);
-    }
+    protected override void OnScroll(double down) => (Content as PanelView)?.ScrollBy(down);
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    protected override void OnKey(int code)
     {
-        switch (e.Key)
+        switch (code)
         {
-            case Key.Escape: Close(); break;
-            case Key.Down: (_view as PanelView)?.ScrollBy(88); break;
-            case Key.Up: (_view as PanelView)?.ScrollBy(-88); break;
+            case 53: Close(); break; // escape
+            case 125: OnScroll(88); break;
+            case 126: OnScroll(-88); break;
         }
     }
 }

@@ -373,43 +373,4 @@ public sealed unsafe class Canvas : IDisposable
             }
         }
     }
-
-    /// <summary>Adds "M0,1 L2,3 H4 V5 A6,7 0 1 1 8,9" to a shape.</summary>
-    public static void Parse(string data, Outline shape)
-    {
-        int i = 0;
-        double Next()
-        {
-            while (data[i] is ' ' or ',') i++;
-            int start = i++;
-            while (i < data.Length && (char.IsAsciiDigit(data[i]) || data[i] == '.')) i++;
-            return double.Parse(data.AsSpan(start, i - start), CultureInfo.InvariantCulture);
-        }
-        double x = 0, y = 0;
-        while (i < data.Length)
-            switch (data[i++])
-            {
-                case 'M':
-                    (x, y) = (Next(), Next());
-                    shape.Start((float)x, (float)y, false);
-                    break;
-                case 'L':
-                    (x, y) = (Next(), Next());
-                    shape.Line((float)x, (float)y);
-                    break;
-                case 'H':
-                    x = Next();
-                    shape.Line((float)x, (float)y);
-                    break;
-                case 'V':
-                    y = Next();
-                    shape.Line((float)x, (float)y);
-                    break;
-                case 'A':
-                    var (rx, ry, _, large, clockwise) = (Next(), Next(), Next(), Next(), Next());
-                    (x, y) = (Next(), Next());
-                    shape.ArcTo((float)x, (float)y, (float)rx, (float)ry, large != 0, clockwise != 0);
-                    break;
-            }
-    }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TaskbarStats.Mac;
 using System.Security;
 
 namespace TaskbarStats;
@@ -58,5 +59,5 @@ static class Installation
 
     public static void OpenNetworkSettings() => Open("x-apple.systempreferences:com.apple.Network-Settings.extension");
 
-    static void Open(string settings) => Process.Start("/usr/bin/open", settings).Dispose();
+    static void Open(string settings) => Background.Run(() => Tool.Do("/usr/bin/open", settings));
 }

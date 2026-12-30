@@ -1,5 +1,6 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using TaskbarStats.Mac;
+using TaskbarStats.UI;
 
 namespace TaskbarStats;
 
@@ -11,13 +12,12 @@ public sealed partial class Updater
     /// <summary>The new version is in place and starting: this one must end.</summary>
     public event Action? Replaced;
 
-    async Task Install(string file)
+    void Install(string file)
     {
         if (Installation.Target is not { } target) throw new IOException("This copy is not installed");
-        string? error = await Task.Run(() => InstallBundle(file, target));
-        if (error is not null) throw new IOException(error);
-        Process.Start("/usr/bin/open", ["-n", target, "--args", "--takeover"]).Dispose();
-        Replaced?.Invoke();
+        if (InstallBundle(file, target) is { } error) throw new IOException(error);
+        Tool.Do("/usr/bin/open", "-n", target, "--args", "--takeover");
+        Ui.Post(() => Replaced?.Invoke());
     }
 
     static string? InstallBundle(string file, string target)
@@ -25,21 +25,14 @@ public sealed partial class Updater
         string disk = Path.Combine(Folder, "disk"), next = target + ".new", old = Path.Combine(Folder, "old.app");
         if (Directory.Exists(next)) Directory.Delete(next, recursive: true);
         if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
-        if (!Run("/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", disk, file)) return "The disk image does not open";
-        bool copied = Run("/usr/bin/ditto", Path.Combine(disk, "TaskbarStats.app"), next);
-        Run("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk);
+        if (!Tool.Do("/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-quiet", "-mountpoint", disk, file)) return "The disk image does not open";
+        bool copied = Tool.Do("/usr/bin/ditto", Path.Combine(disk, "TaskbarStats.app"), next);
+        Tool.Do("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk);
         // The signature also shows that nothing is missing.
-        if (!copied || !Run("/usr/bin/codesign", "--verify", "--deep", "--strict", next)) return "The copy failed";
-        if (!Run("/bin/mv", target, old)) return "The old version cannot be moved";
-        if (Run("/bin/mv", next, target)) return null;
-        Run("/bin/mv", old, target);
+        if (!copied || !Tool.Do("/usr/bin/codesign", "--verify", "--deep", "--strict", next)) return "The copy failed";
+        if (!Tool.Do("/bin/mv", target, old)) return "The old version cannot be moved";
+        if (Tool.Do("/bin/mv", next, target)) return null;
+        Tool.Do("/bin/mv", old, target);
         return "The new version cannot be moved";
-    }
-
-    static bool Run(string program, params string[] arguments)
-    {
-        using var process = Process.Start(program, arguments);
-        process.WaitForExit();
-        return process.ExitCode == 0;
     }
 }

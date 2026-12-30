@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TaskbarStats.UI;
 
 /// <summary>
@@ -30,10 +32,9 @@ public sealed class Px(Canvas? canvas, double pixelsPerDip)
         double w = line.Width;
         if (canvas is null) return w * 2;
         double left = x / 2 - align switch { Align.Center => w / 2, Align.Right => w, _ => 0 };
-        double baseline = Letters.Baseline(st), top = cy / 2 + HalfCapHeight * st.Size - baseline;
         // Cancels the 0.5 scale of the views, and puts the baseline on a whole pixel.
         canvas.Zoom(2);
-        canvas.Text(line, Snap(left), Snap(top + baseline) - baseline + baseline, brush);
+        canvas.Text(line, Snap(left), Letters.ByTop(Snap(Letters.ByTop(cy / 2 + HalfCapHeight * st.Size, st)), st), brush);
         canvas.Pop();
         return w * 2;
     }
@@ -64,9 +65,48 @@ public sealed class Px(Canvas? canvas, double pixelsPerDip)
     {
         if (canvas is null) return;
         canvas.Move(x, y);
-        Canvas.Parse(data, canvas.Shape());
+        Parse(data, canvas.Shape());
         canvas.Draw(null, pen);
         canvas.Pop();
+    }
+
+    /// <summary>Adds "M0,1 L2,3 H4 V5 A6,7 0 1 1 8,9" to a shape.</summary>
+    static void Parse(string data, Outline shape)
+    {
+        int i = 0;
+        double Next()
+        {
+            while (data[i] is ' ' or ',') i++;
+            int start = i++;
+            while (i < data.Length && (char.IsAsciiDigit(data[i]) || data[i] == '.')) i++;
+            return double.Parse(data.AsSpan(start, i - start), CultureInfo.InvariantCulture);
+        }
+        double x = 0, y = 0;
+        while (i < data.Length)
+            switch (data[i++])
+            {
+                case 'M':
+                    (x, y) = (Next(), Next());
+                    shape.Start((float)x, (float)y, false);
+                    break;
+                case 'L':
+                    (x, y) = (Next(), Next());
+                    shape.Line((float)x, (float)y);
+                    break;
+                case 'H':
+                    x = Next();
+                    shape.Line((float)x, (float)y);
+                    break;
+                case 'V':
+                    y = Next();
+                    shape.Line((float)x, (float)y);
+                    break;
+                case 'A':
+                    var (rx, ry, _, large, clockwise) = (Next(), Next(), Next(), Next(), Next());
+                    (x, y) = (Next(), Next());
+                    shape.ArcTo((float)x, (float)y, (float)rx, (float)ry, large != 0, clockwise != 0);
+                    break;
+            }
     }
 
     /// <summary>Ring with round ends. The first segment starts at the top and lies over the next one.</summary>

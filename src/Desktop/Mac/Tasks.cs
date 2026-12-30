@@ -13,7 +13,11 @@ static unsafe class Tasks
     {
         if (Samples.Demo || !CanEnd(program) || Native.kill(program.Pid, 15) != 0) return false;
         // Asked first, then forced if it does not answer.
-        Task.Delay(3000).ContinueWith(_ => { if (Same(program)) Native.kill(program.Pid, 9); });
+        Background.Run(() =>
+        {
+            Thread.Sleep(3000);
+            if (Same(program)) Native.kill(program.Pid, 9);
+        });
         return true;
     }
 

@@ -1,5 +1,10 @@
 # Versions
 
+## 1.8.0
+
+- **Beaucoup plus légère :** l'app est réécrite de l'intérieur. Elle prend environ dix fois moins de mémoire et nettement moins de processeur, sur Windows comme sur Mac.
+- L'apparence et l'utilisation ne changent pas.
+
 ## 1.7.0
 
 - **Fin de tâche :** passe la souris sur une app dans la liste d'un panneau, puis clique sur la croix pour la fermer.

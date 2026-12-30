@@ -10,7 +10,7 @@ static class Background
             try { work(); }
             catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
         }, 256 << 10) { IsBackground = true };
-        thread.SetApartmentState(forShell ? ApartmentState.STA : ApartmentState.MTA);
+        if (OperatingSystem.IsWindows()) thread.SetApartmentState(forShell ? ApartmentState.STA : ApartmentState.MTA);
         thread.Start();
         return thread;
     }

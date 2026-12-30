@@ -5,7 +5,7 @@ namespace TaskbarStats.Mac;
 /// <summary>Windows, screens and icons of macOS. Its coordinates are points, from the bottom left corner of the main screen.</summary>
 internal static unsafe class Cocoa
 {
-    private const string ObjC = "/usr/lib/libobjc.A.dylib";
+    private const string ObjC = "/usr/lib/libobjc.A.dylib", CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
 
     [StructLayout(LayoutKind.Sequential)] public struct Area { public double X, Y, Width, Height; public readonly double Top => Y + Height; }
     [StructLayout(LayoutKind.Sequential)] private struct Spot { public double X, Y; }
@@ -20,6 +20,9 @@ internal static unsafe class Cocoa
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint o, nint selector, nint a, nint b, nint c);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern byte SendBool(nint o, nint selector, nint a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendSpot(nint o, nint selector, Spot a);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendNumber(nint o, nint selector, double a);
+    [DllImport(CoreGraphics)] private static extern nint CGWindowListCopyWindowInfo(uint options, uint window);
+    [DllImport(CoreGraphics)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool CGRectMakeWithDictionaryRepresentation(nint dictionary, out Area area);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint o, nint selector);
     [DllImport(ObjC, EntryPoint = "objc_msgSend_stret")] private static extern void GetArea(out Area area, nint o, nint selector);
 
@@ -40,24 +43,60 @@ internal static unsafe class Cocoa
 
     // ---- screens ----
 
-    /// <summary>The screen of the strip, and the height that the camera takes at its top: 0 when it is outside the screen.</summary>
-    public static (Area Screen, Area Free, double Camera)? StripScreen()
+    /// <summary>The top of a screen: "Camera" is the height that the camera takes, 0 when it is outside the screen, and "Menu" the height of the menu bar, 0 while it is hidden.</summary>
+    public readonly record struct Place(Area Screen, Area Free, double Camera, double Menu);
+
+    /// <summary>One for each screen, the main one first.</summary>
+    public static List<Place> Places()
     {
-        nint pool = objc_autoreleasePoolPush();
+        var places = new List<Place>();
+        nint pool = objc_autoreleasePoolPush(), windows = CGWindowListCopyWindowInfo(1 /* on screen */, 0);
         try
         {
             nint screens = Call(Class("NSScreen"), "screens");
-            (Area, Area, double)? main = null;
             for (nint i = 0; i < Call(screens, "count"); i++)
             {
                 nint screen = Call(screens, "objectAtIndex:", i);
                 Area whole = AreaOf(screen, "frame"), free = AreaOf(screen, "visibleFrame");
-                main ??= (whole, free, 0);
                 // NSEdgeInsets has the same shape: top, left, bottom, right.
                 double camera = SendBool(screen, sel_registerName("respondsToSelector:"), sel_registerName("safeAreaInsets")) != 0 ? AreaOf(screen, "safeAreaInsets").X : 0;
-                if (camera > 0) return (whole, free, camera);
+                // Windows are counted downwards from the top of the main screen.
+                double top = (places.Count == 0 ? whole : places[0].Screen).Top - whole.Top;
+                places.Add(new Place(whole, free, camera, MenuBar(windows, whole.X, top, whole.Width)));
             }
-            return main;
+            return places;
+        }
+        finally
+        {
+            if (windows != 0) Native.CFRelease(windows);
+            objc_autoreleasePoolPop(pool);
+        }
+    }
+
+    /// <summary>Its height. With an app in full screen, it waits above the screen until the mouse comes to the top.</summary>
+    private static double MenuBar(nint windows, double x, double y, double width)
+    {
+        for (nint i = 0; windows != 0 && i < Native.CFArrayGetCount(windows); i++)
+        {
+            nint window = Native.CFArrayGetValueAtIndex(windows, i);
+            if (Native.Number(window, "kCGWindowLayer") != 24 /* NSMainMenuWindowLevel */) continue;
+            if (!CGRectMakeWithDictionaryRepresentation(Native.CFDictionaryGetValue(window, Native.Key("kCGWindowBounds")), out var bar)) continue;
+            if (Math.Abs(bar.X - x) < 2 && Math.Abs(bar.Width - width) < 2 && bar.Height is > 10 and < 80 && bar.Y > y - bar.Height / 2 && bar.Y < y + 2) return bar.Height;
+        }
+        return 0;
+    }
+
+    private static nint _item;
+
+    /// <summary>Whether the menu bar has black text. It follows the wallpaper, and only something inside it is told: an empty item.</summary>
+    public static bool HasLightMenuBar()
+    {
+        nint pool = objc_autoreleasePoolPush();
+        try
+        {
+            if (_item == 0) _item = Call(SendNumber(Call(Class("NSStatusBar"), "systemStatusBar"), sel_registerName("statusItemWithLength:"), 0), "retain");
+            string? name = Text(Call(Call(Call(_item, "button"), "effectiveAppearance"), "name"));
+            return name is not null && !name.Contains("Dark");
         }
         finally { objc_autoreleasePoolPop(pool); }
     }
@@ -66,12 +105,22 @@ internal static unsafe class Cocoa
 
     public static void MoveTopLeft(nint window, double x, double top) => SendSpot(window, sel_registerName("setFrameTopLeftPoint:"), new Spot { X = x, Y = top });
 
-    /// <summary>On every desktop, and out of the way of films and games in full screen.</summary>
+    /// <summary>On every desktop, also those of the apps in full screen.</summary>
     public static void MakeStrip(nint window)
     {
-        Call(window, "setCollectionBehavior:", 1 | 1 << 4 | 1 << 6 | 1 << 9 /* all spaces, stationary, out of the window cycle, not over full screen */);
+        Call(window, "setCollectionBehavior:", 1 | 1 << 4 | 1 << 6 | 1 << 8 /* all spaces, stationary, out of the window cycle, over full screen */);
         Call(window, "setHasShadow:", 0);
         Call(window, "setLevel:", 25 /* NSStatusWindowLevel: over the menu bar, under its open menus */);
+    }
+
+    /// <summary>Opens where the user is, also over an app in full screen.</summary>
+    public static void MakePopup(nint window) => Call(window, "setCollectionBehavior:", 1 << 1 | 1 << 8 /* the active space, over full screen */);
+
+    /// <summary>Not by closing the window: it would come back on one desktop only.</summary>
+    public static void Reveal(nint window, bool visible)
+    {
+        SendNumber(window, sel_registerName("setAlphaValue:"), visible ? 1 : 0);
+        Call(window, "setIgnoresMouseEvents:", visible ? 0 : 1);
     }
 
     // ---- mouse ----

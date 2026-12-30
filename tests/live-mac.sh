@@ -41,4 +41,24 @@ echo 'ok: a click elsewhere closes the panel'
 [ "$(windows | awk '$4 > 40 && $4 < 200' | wc -l | tr -d ' ')" = 1 ] || fail 'A click with the control key did not open the menu'
 "$tool" escape; sleep 1
 echo 'ok: the menu opens and closes'
+"$tool" click $((ox + 20)) $((oy + oh - 20)); sleep 1
+"$tool" fullscreen; sleep 4; shot full
+[ "$(count)" = 0 ] || fail 'The strip stays over an app in full screen without its menu bar'
+"$tool" top $((x - 40)); sleep 1.5; shot fullmenu
+[ "$(count)" = 1 ] || fail 'The strip does not come with the menu bar in full screen'
+"$tool" click $(at 11); sleep 2; shot fullpanel
+[ "$(count)" = 2 ] || fail 'The panel does not open in full screen'
+"$tool" escape; sleep 1
+"$tool" click $((x - 40)) $((h + 200)); sleep 1; "$tool" fullscreen; sleep 4
+[ "$(count)" = 1 ] || fail 'The strip did not come back'
+echo 'ok: the strip comes with the menu bar in full screen'
+if clang -fobjc-arc -framework Foundation -framework CoreGraphics -undefined dynamic_lookup "$(dirname "$0")/screen.m" -o "$tool-screen"; then
+    "$tool-screen" & second=$!
+    sleep 6; "$tool" screens; windows; shot screens
+    n=$("$tool" screens | wc -l | tr -d ' ')
+    [ "$(count)" = "$n" ] || fail "Not one strip on each of the $n screens"
+    echo "ok: one strip on each of the $n screens"
+    kill "$second"; sleep 4
+    [ "$(count)" = 1 ] || fail 'A strip is left from the second screen'
+fi
 kill "$pid"

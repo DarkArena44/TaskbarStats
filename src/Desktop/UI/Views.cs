@@ -9,7 +9,7 @@ public sealed partial class BarView : Control
     public BarView() => Large = false;
 
     /// <summary>What is behind the numbers, since they are not inside a taskbar. Gets the size in units of 1/96 inch.</summary>
-    public Action<Px, double, double>? Backdrop { get; init; }
+    public Action<Px, double, double>? Backdrop { get; set; }
 
     void Say(string description) => AutomationProperties.SetName(this, description);
 

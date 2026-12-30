@@ -12,10 +12,12 @@ switch args[1] {
 case "screen": // width, height, and the height that the camera takes
     let s = NSScreen.screens[0]
     print(Int(s.frame.width), Int(s.frame.height), Int(s.safeAreaInsets.top))
+case "screens":
+    for s in NSScreen.screens { print(s.frame) }
 case "windows": // of this app, or of the one given: x y width height, from the top left corner
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]] where w["kCGWindowOwnerName"] as? String == (args.count > 2 ? args[2] : "TaskbarStats") {
         let b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! CFDictionary)!
-        if b.width > 50 { print(Int(b.minX), Int(b.minY), Int(b.width), Int(b.height)) }
+        if b.width > 50 && w["kCGWindowAlpha"] as! Double > 0 { print(Int(b.minX), Int(b.minY), Int(b.width), Int(b.height)) }
     }
 case "front": // the app that has the focus
     print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none")
@@ -32,7 +34,14 @@ case "click", "rightclick":
     send(.mouseMoved, p, .left)
     send(right ? .rightMouseDown : .leftMouseDown, p, right ? .right : .left)
     send(right ? .rightMouseUp : .leftMouseUp, p, right ? .right : .left)
-case "escape":
-    for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)!.post(tap: .cghidEventTap); usleep(60_000) }
+case "escape", "fullscreen": // the second is control + command + F
+    for down in [true, false] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: args[1] == "escape" ? 53 : 3, keyDown: down)!
+        if args[1] == "fullscreen" { e.flags = [.maskControl, .maskCommand] }
+        e.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
+case "top": // brings the mouse to the top of the screen, slowly, which calls the menu bar in full screen
+    for y in stride(from: 60.0, through: 0, by: -3) { send(.mouseMoved, CGPoint(x: Double(args[2])!, y: y), .left) }
 default: exit(2)
 }

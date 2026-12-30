@@ -1,34 +1,58 @@
 name: tmp
+
 on:
   push:
     branches: [claude/mac-linux]
+
 permissions:
   contents: read
+
 jobs:
-  dmg:
+
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-latest]
+        include:
+          - { cpu: arm64, runner: macos-latest, file: TaskbarStats-macOS.dmg }
+          - { cpu: x64, runner: macos-15-intel, file: TaskbarStats-macOS-Intel.dmg }
     runs-on: ${{ matrix.runner }}
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
     steps:
       - uses: actions/checkout@v6
-      - run: |
-          sw_vers; mkdir shots; pip3 install --break-system-packages -q dmgbuild==1.6.5
-          for f in macOS macOS-Intel; do curl -sSfLo $f.dmg https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-$f.dmg; done
-          hdiutil attach -nobrowse -readonly -quiet -mountpoint "$PWD/old" macOS.dmg; ditto old/TaskbarStats.app app/TaskbarStats.app; hdiutil detach -quiet old
-          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats new.dmg
-          mv installer/mac/background@2x.png .
-          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats png.dmg
-          for n in macOS macOS-Intel new png; do
-            open $n.dmg; sleep 8; screencapture -x shots/mac-$n.png
-            osascript -e 'tell application "Finder" to set bounds of front window to {200, 100, 1130, 720}' || true
-            sleep 3; screencapture -x shots/mac-$n-big.png
-            osascript -e 'tell application "Finder" to get background picture of icon view options of front window' || true
-            osascript -e 'tell application "Finder" to close windows' || true; hdiutil detach -force -quiet /Volumes/TaskbarStats; sleep 3
-          done
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q dmgbuild==1.6.5
+          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: ./build-mac.sh ${{ matrix.cpu }}
+      - name: Render the panels with sample data
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --selftest selftest.json || { cat selftest.json; exit 1; }
+      - name: Run it at the top of the screen
+        run: tests/live-mac.sh dist/${{ matrix.file }}
+      - name: Update an old version with its button
+        run: |
+          tests/old-version.sh build-mac.sh ${{ matrix.cpu }}
+          tests/update-mac.sh old/dist/${{ matrix.file }} dist/${{ matrix.file }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: |
+            dist/${{ matrix.file }}
+            shots
+            selftest.json
       - name: Pictures
         if: always()
         run: |
-          (cd shots && zip -qr ../shots.zip *.png)
-          base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64dmg:/'
+          cp selftest.json shots/ || true
+          (cd shots && zip -qr ../shots.zip *.png *.json)
+          base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64${{ matrix.cpu }}:/'
+

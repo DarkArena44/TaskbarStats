@@ -25,12 +25,29 @@ public sealed partial class BarView
         set
         {
             field = value;
-            (Width, Height) = value ? (LargeSize.Width, LargeSize.Height) : (SmallSize.Width, SmallSize.Height);
-            InvalidateVisual();
+            Resize();
         }
     }
 
-    double Zoom => Large ? LargeScale : 1;
+    /// <summary>Below 1 for a menu bar lower than the strip.</summary>
+    public double Shrink
+    {
+        get;
+        set
+        {
+            field = value;
+            Resize();
+        }
+    } = 1;
+
+    void Resize()
+    {
+        var size = Large ? LargeSize : SmallSize;
+        (Width, Height) = (size.Width * Shrink, size.Height * Shrink);
+        InvalidateVisual();
+    }
+
+    double Zoom => (Large ? LargeScale : 1) * Shrink;
     double Gap => Large ? LargeGap : 0;
 
     public void Update(Snapshot data, bool lightTaskbar)

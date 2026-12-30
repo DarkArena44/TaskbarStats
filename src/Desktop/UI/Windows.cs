@@ -47,12 +47,13 @@ public sealed class BarWindow : PlainWindow
     static readonly string Saved = Path.Combine(App.DataFolder, "position");
     PixelPoint _grabbed, _start, _last;
     bool _pressed, _moved, _prepared;
+    Mac.Cocoa.Place _place;
     PixelPoint? _chosen = ReadChosen();
 
     public BarView View { get; }
     public event Action? MenuAsked;
 
-    public BarWindow() : this(new BarView { Backdrop = OperatingSystem.IsMacOS() ? NotchBackdrop : PanelBackdrop }) { }
+    public BarWindow() : this(new BarView { Backdrop = OperatingSystem.IsMacOS() ? null : PanelBackdrop }) { }
 
     BarWindow(BarView view) : base(view)
     {
@@ -68,23 +69,28 @@ public sealed class BarWindow : PlainWindow
     internal static void PanelBackdrop(Px p, double width, double height) =>
         p.Frame(Px.Pen(Look.Border, 1), 0.5, 0.5, width - 1, height - 1, 6, Px.Brush("#202020"));
 
-    /// <summary>Called often: screens, panels and full screen films come and go.</summary>
-    public void Follow()
-    {
-        if (OperatingSystem.IsMacOS()) FollowCamera();
-        else FollowPanel();
-    }
+    internal Mac.Cocoa.Place Place => _place;
 
-    void FollowCamera()
+    /// <summary>In the menu bar of a Mac, or under its camera when that is in the way. Comes and goes with the menu bar.</summary>
+    internal void Follow(Mac.Cocoa.Place place)
     {
         if (!IsVisible) Show();
-        if (Native == 0 || Mac.Cocoa.StripScreen() is not { } place) return;
+        if (Native == 0) return;
         if (!_prepared) Mac.Cocoa.MakeStrip(Native);
+        if (!_prepared || place.Menu > 0 != _place.Menu > 0) Mac.Cocoa.Reveal(Native, place.Menu > 0);
         _prepared = true;
-        Mac.Cocoa.MoveTopLeft(Native, Math.Round(place.Screen.X + (place.Screen.Width - View.Width) / 2), place.Screen.Top - place.Camera);
+        if (place.Menu > 0)
+        {
+            double shrink = place.Camera > 0 ? 1 : Math.Min(1, place.Menu / BarView.SmallSize.Height);
+            if (View.Shrink != shrink) View.Shrink = shrink;
+            View.Backdrop = place.Camera > 0 ? NotchBackdrop : null;
+            Mac.Cocoa.MoveTopLeft(Native, Math.Round(place.Screen.X + (place.Screen.Width - View.Width) / 2), place.Screen.Top - place.Camera);
+        }
+        _place = place;
     }
 
-    void FollowPanel()
+    /// <summary>On the panel of a Linux desktop. Called often: screens, panels and full screen films come and go.</summary>
+    public void Follow()
     {
         if (Linux.X11.IsFullScreen())
         {
@@ -193,12 +199,14 @@ public sealed class PopupWindow : PlainWindow
 
     void PlaceUnder(BarWindow bar, double centre)
     {
-        if (Mac.Cocoa.StripScreen() is not { } s) return;
+        var s = bar.Place;
         double top = Math.Min(s.Screen.Top - s.Camera - bar.View.Height, s.Free.Top) - Gap;
         _view.MaxHeight = Math.Max(100, top - s.Free.Y - Gap);
         _view.Measure(Size.Infinity);
         double width = _view.DesiredSize.Width, left = s.Screen.X + (s.Screen.Width - bar.View.Width) / 2 + centre - width / 2;
-        if (Native != 0) Mac.Cocoa.MoveTopLeft(Native, Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);
+        if (Native == 0) return;
+        Mac.Cocoa.MakePopup(Native);
+        Mac.Cocoa.MoveTopLeft(Native, Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);
     }
 
     void PlaceNear(BarWindow bar, double centre)

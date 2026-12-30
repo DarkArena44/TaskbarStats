@@ -16,11 +16,12 @@ public sealed class App : Application
     readonly Histories _history = new();
     readonly Updater _updater = new();
     readonly CancellationTokenSource _stop = new();
-    BarWindow _bar = null!; // a window made before the start of the framework never receives the mouse
+    readonly List<BarWindow> _bars = []; // one for each screen of a Mac. A window made before the start of the framework never receives the mouse
     PopupWindow? _popup;
     PanelView? _panel;
     PanelKind _kind;
     Snapshot? _last;
+    bool _light;
     (PanelKind Kind, long Time) _justClosed;
 
     static int Main(string[] args)
@@ -67,16 +68,53 @@ public sealed class App : Application
     {
         // A strip that runs all day must survive one bad redraw: the next one is a second away.
         Dispatcher.UIThread.UnhandledException += (_, a) => { Trace.WriteLine(a.Exception); a.Handled = true; };
-        _bar = new BarWindow();
-        _bar.View.Clicked += Toggle;
-        _bar.MenuAsked += OpenMenu;
-        new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Normal, (_, _) => _bar.Follow()).Start();
-        _bar.Follow();
+        // On a Mac, soon enough to come with the menu bar when the mouse calls it over an app in full screen.
+        new DispatcherTimer(TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? 200 : 500), DispatcherPriority.Normal, (_, _) => Follow()).Start();
+        Follow();
         _ = Task.Run(SampleLoop);
         _updater.Changed += () => _panel?.InvalidateVisual();
         _updater.Replaced += Quit;
         _updater.CleanUp();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    void Follow()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            if (_bars.Count == 0) AddBar();
+            _bars[0].Follow();
+            return;
+        }
+        var places = Mac.Cocoa.Places();
+        bool light = Mac.Cocoa.HasLightMenuBar();
+        if (light != _light)
+        {
+            _light = light;
+            if (_last is not null) UpdateBars(_last);
+        }
+        while (_bars.Count < places.Count) AddBar();
+        while (_bars.Count > Math.Max(1, places.Count))
+        {
+            _bars[^1].Close();
+            _bars.RemoveAt(_bars.Count - 1);
+        }
+        for (int i = 0; i < places.Count; i++) _bars[i].Follow(places[i]);
+    }
+
+    void AddBar()
+    {
+        var bar = new BarWindow();
+        bar.View.Clicked += (kind, centre) => Toggle(bar, kind, centre);
+        bar.MenuAsked += () => OpenMenu(bar);
+        _bars.Add(bar);
+        if (_last is not null) bar.View.Update(_last, false);
+    }
+
+    /// <summary>The black strip under a camera keeps its white text.</summary>
+    void UpdateBars(Snapshot data)
+    {
+        foreach (var bar in _bars) bar.View.Update(data, _light && bar.Place.Camera <= 0);
     }
 
     void Quit()
@@ -110,11 +148,11 @@ public sealed class App : Application
         _last = data;
         _history.Push(data);
         Icons.Prepare([.. data.Cpu.Top, .. data.Ram.Top, .. data.Disk.Top, .. data.Net.Top, .. data.Gpu.Top]);
-        _bar.View.Update(data, lightTaskbar: false);
+        UpdateBars(data);
         _panel?.Update(data);
     }
 
-    void Toggle(PanelKind kind, double itemCentre)
+    void Toggle(BarWindow bar, PanelKind kind, double itemCentre)
     {
         // The click that opens a panel may first have closed it, by taking its focus.
         bool same = (_panel is not null && _kind == kind) || (_justClosed.Kind == kind && Environment.TickCount64 - _justClosed.Time < 300);
@@ -131,13 +169,13 @@ public sealed class App : Application
             Update: _updater.Run,
             UpdateLabel: () => _updater.Label));
         view.Update(_last);
-        var popup = Open(view, itemCentre);
+        var popup = Open(bar, view, itemCentre);
         (_panel, _kind) = (view, kind);
         _sampler.WatchTraffic = kind == PanelKind.Net;
         popup.Left += () => _justClosed = (kind, Environment.TickCount64);
     }
 
-    void OpenMenu()
+    void OpenMenu(BarWindow bar)
     {
         _popup?.Close();
         var items = new List<(string, bool, Action)>
@@ -146,10 +184,10 @@ public sealed class App : Application
             ("Quitter", false, Quit),
         };
         if (OperatingSystem.IsLinux()) items.Add(("Désinstaller", false, () => { Installation.Remove(); Quit(); }));
-        Open(new MenuView([.. items]), _bar.View.Width / 2);
+        Open(bar, new MenuView([.. items]), bar.View.Width / 2);
     }
 
-    PopupWindow Open(View view, double centre)
+    PopupWindow Open(BarWindow bar, View view, double centre)
     {
         var popup = _popup = new PopupWindow(view);
         popup.Closed += (_, _) =>
@@ -159,7 +197,7 @@ public sealed class App : Application
             _panel = null;
             _sampler.WatchTraffic = false;
         };
-        popup.ShowBy(_bar, centre);
+        popup.ShowBy(bar, centre);
         return popup;
     }
 }

@@ -1,55 +1,130 @@
+<div align="center">
+
+<img src="installer/mac/icon.png" width="96" alt="">
+
 # TaskbarStats
 
-CPU, RAM, disque, réseau et GPU toujours sous les yeux : dans la barre des tâches de Windows, sur le panneau de Linux, sous la caméra du Mac.
+**Ton processeur, ta RAM, ton disque, ton réseau et ta carte graphique, toujours sous les yeux.**<br>
+Dans la barre des tâches de Windows et dans la barre des menus du Mac.
 
-<img src="docs/Bar.png" width="398" alt="La barre dans la barre des tâches">
+[![Dernière version](https://img.shields.io/github/v/release/DarkArena44/TaskbarStats?label=version&color=3F8FF7)](https://github.com/DarkArena44/TaskbarStats/releases/latest)
+[![Tests](https://img.shields.io/github/actions/workflow/status/DarkArena44/TaskbarStats/build.yml?branch=main&label=tests)](https://github.com/DarkArena44/TaskbarStats/actions/workflows/build.yml)
+![Windows et macOS](https://img.shields.io/badge/Windows%20%7C%20macOS-2C2C2C)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-2C2C2C)](LICENSE)
 
-<img src="docs/Cpu.png" width="160" alt="Panneau Processeur"> <img src="docs/Ram.png" width="160" alt="Panneau RAM"> <img src="docs/Disk.png" width="160" alt="Panneau Disque"> <img src="docs/Net.png" width="160" alt="Panneau Réseau"> <img src="docs/Gpu.png" width="160" alt="Panneau GPU">
+<a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe"><img src="docs/download-windows.svg" height="64" alt="Télécharger pour Windows 10 et 11"></a>
+&nbsp;
+<a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg"><img src="docs/download-mac.svg" height="64" alt="Télécharger pour Mac (puce Apple)"></a>
 
-## Télécharger
+<sub>Gratuit et open source · [Mac avec processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg) · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
 
-| Windows | macOS | Linux |
-| :---: | :---: | :---: |
-| **[Télécharger pour Windows](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe)** | **[Télécharger pour Mac (puce Apple)](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg)**<br>[Mac avec processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg) | **[Télécharger pour Linux](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Linux.AppImage)** |
-| Windows 10 ou 11, 64 bits | macOS 14 ou plus récent | 64 bits (x86-64) |
+<br>
+
+<img src="docs/Windows.png" width="880" alt="TaskbarStats dans la barre des tâches de Windows, avec le panneau de la carte graphique ouvert">
+
+</div>
+
+## Un clic, tous les détails
+
+Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
+
+<table>
+<tr>
+<td align="center" valign="top" width="20%"><b>Processeur</b><br><br><img src="docs/Cpu.png" alt="Panneau Processeur"></td>
+<td align="center" valign="top" width="20%"><b>RAM</b><br><br><img src="docs/Ram.png" alt="Panneau RAM"></td>
+<td align="center" valign="top" width="20%"><b>Disque</b><br><br><img src="docs/Disk.png" alt="Panneau Disque"></td>
+<td align="center" valign="top" width="20%"><b>Réseau</b><br><br><img src="docs/Net.png" alt="Panneau Réseau"></td>
+<td align="center" valign="top" width="20%"><b>GPU</b><br><br><img src="docs/Gpu.png" alt="Panneau GPU"></td>
+</tr>
+</table>
+
+- **Ton matériel :** chaque panneau donne le nom du composant, sa charge et son historique.
+- **Les apps gourmandes :** tu vois lesquelles utilisent le processeur, la mémoire, le disque, le réseau ou la carte graphique.
+- **La santé du disque :** température, usure et total des données lues et écrites.
+- **La connexion :** débits, latence, coupures et adresses IP.
+- **Les mises à jour :** le bouton « MAJ » installe la dernière version et garde tes réglages.
+
+## Aussi sur Mac
+
+Les valeurs se placent en haut de chaque écran, au milieu ou juste à droite des menus. Sur un Mac à encoche, elles s'affichent dessous.
+
+<div align="center">
+<img src="docs/Mac.png" width="880" alt="TaskbarStats dans la barre des menus d'un Mac, avec un panneau ouvert">
+</div>
+
+## Installation
 
 ### Windows
 
-1. Ouvre `TaskbarStats-Setup.exe`. Si Windows le bloque, clique sur « Informations complémentaires », puis « Exécuter quand même ».
-2. Clique sur « Suivant », choisis le dossier, puis clique sur « Installer ». Aucun droit administrateur n'est demandé.
+<img src="docs/Setup.png" width="400" align="right" alt="La fenêtre d'installation">
 
-<img src="docs/Setup.png" width="596" alt="La fenêtre d'installation">
+1. Télécharge et ouvre [`TaskbarStats-Setup.exe`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe).
+2. Clique sur « Suivant », choisis le dossier, puis clique sur « Installer ».
 
-Pour désinstaller, va dans Paramètres > Applications.
+Il faut Windows 10 ou 11 en 64 bits, sans droits administrateur.
+
+> [!NOTE]
+> Si Windows bloque l'ouverture, clique sur « Informations complémentaires », puis sur « Exécuter quand même ».
+
+Pour désinstaller : Paramètres > Applications.
+
+<br clear="right">
 
 ### macOS
 
-1. Ouvre le fichier `.dmg` et glisse TaskbarStats dans Applications.
-2. Ouvre TaskbarStats depuis Applications. La première fois, le Mac la bloque, car l'app n'est pas enregistrée chez Apple : ferme le message, va dans Réglages Système > Confidentialité et sécurité, descends, puis clique sur « Ouvrir quand même ».
+1. Télécharge le fichier `.dmg` pour [puce Apple](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg) ou [processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg), et ouvre-le.
+2. Glisse TaskbarStats dans Applications, puis ouvre l'app.
 
-Les valeurs s'affichent en haut au milieu de chaque écran (un peu plus à droite sur un petit écran, pour laisser la place aux menus) : dans la barre des menus, ou juste sous l'encoche s'il y en a une. Quand une app en plein écran cache la barre des menus, elles reviennent avec elle dès que la souris touche le haut de l'écran.
+Il faut macOS 14 ou une version plus récente.
 
-<img src="docs/Mac.png" width="620" alt="La barre en haut de l'écran d'un Mac">
+> [!NOTE]
+> Le Mac bloque la première ouverture, car l'app n'est pas enregistrée chez Apple. Ferme le message, va dans Réglages Système > Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
 
-Pour désinstaller, fais un clic droit sur la barre, décoche « Lancer au démarrage », quitte l'app, puis mets-la à la corbeille.
+Pour désinstaller : clic droit sur les valeurs, décoche « Lancer au démarrage », quitte l'app, puis mets-la à la corbeille.
 
-### Linux
+## Questions fréquentes
 
-1. Rends le fichier exécutable : clic droit > Propriétés > autoriser l'exécution, ou `chmod +x TaskbarStats-Linux.AppImage`.
-2. Ouvre-le. L'app se copie dans ton dossier personnel et s'ajoute au menu des applications : tu peux ensuite effacer le fichier téléchargé. Si rien ne s'ouvre, installe le paquet `fuse3`.
+<details>
+<summary><b>Comment quitter l'app ou l'empêcher de démarrer avec l'ordinateur ?</b></summary>
+<br>
 
-Les valeurs s'affichent sur le panneau du bas, ou en bas à gauche s'il n'y en a pas. Tu peux les déplacer avec la souris. Pour désinstaller, fais un clic droit sur la barre, puis « Désinstaller ».
+Fais un clic droit sur les valeurs : le menu propose « Quitter » et le lancement au démarrage.
+</details>
 
-<img src="docs/Linux.png" width="620" alt="La barre sur le panneau d'un bureau Linux">
+<details>
+<summary><b>Pourquoi un tiret (–) à la place d'une valeur ?</b></summary>
+<br>
 
-## Comment ça marche
+Ton ordinateur ne donne pas cette information. C'est le cas du décodage vidéo sur macOS, par exemple.
+</details>
 
-Les valeurs se mettent à jour chaque seconde. Clique sur l'une d'elles pour ouvrir son panneau, clique ailleurs pour le fermer. L'app démarre avec l'ordinateur. Pour quitter, clic droit sur la barre.
+<details>
+<summary><b>L'app envoie-t-elle mes données ?</b></summary>
+<br>
 
-Pour mettre à jour, clique sur une valeur, puis sur « MAJ » en haut à droite : la dernière version s'installe toute seule et garde tes réglages.
+Non. Elle contacte seulement Cloudflare, pour mesurer la latence et trouver ton adresse IP publique, et GitHub quand tu cliques sur « MAJ ».
+</details>
 
-Un tiret (–) remplace une valeur que l'ordinateur ne donne pas, par exemple le décodage vidéo sur macOS.
+<details>
+<summary><b>Comment compiler l'app moi-même ?</b></summary>
+<br>
 
-L'app contacte seulement Cloudflare, pour mesurer la latence et trouver ton IP publique, et GitHub quand tu cliques sur « MAJ ».
+Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download).
 
-Licence [MIT](LICENSE). Inspiré de [Stats](https://github.com/exelban/stats) pour macOS.
+- **Windows :** installe [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 ou plus récent, puis lance `build.ps1`.
+- **macOS :** lance `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh` (ajoute `x64` pour un Mac Intel).
+
+Les fichiers sont créés dans le dossier `dist`.
+</details>
+
+---
+
+<div align="center">
+<sub>
+
+[Nouveautés](CHANGELOG.md) · [Signaler un problème](https://github.com/DarkArena44/TaskbarStats/issues) · [Licence MIT](LICENSE)
+
+Inspiré de [Stats](https://github.com/exelban/stats) pour macOS. Les captures montrent des valeurs d'exemple.
+
+</sub>
+</div>

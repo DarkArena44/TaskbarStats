@@ -1,0 +1,61 @@
+# Versions
+
+## 1.6.4
+
+- TaskbarStats est disponible pour Windows et Mac. La version Linux s'arrête à la 1.6.3.
+- Rien ne change dans l'app.
+
+## 1.6.3
+
+- **macOS :** les valeurs ne passent plus par-dessus les menus sur un petit écran. Elles se placent entre les menus et les icônes de droite.
+
+## 1.6.2
+
+- **macOS :** la barre est transparente, comme la barre des menus.
+- **macOS :** elle s'affiche sur chaque écran, et revient avec la barre des menus au-dessus d'une app en plein écran.
+- **macOS :** la fenêtre d'installation est sombre jusqu'aux bords.
+
+## 1.6.1
+
+- **macOS :** les valeurs s'affichent dans la barre des menus sur les écrans sans encoche.
+- **macOS :** le trafic de chaque app s'affiche plus vite.
+
+## 1.6.0
+
+- TaskbarStats existe maintenant pour Mac, avec une version pour les puces Apple et une pour les processeurs Intel, et pour Linux.
+
+## 1.5.1
+
+- Les unités sont en français : Ko, Mo, Go et To.
+- Les titres sont plus clairs, et la liste des apps qui utilisent le réseau bouge moins.
+
+## 1.5.0
+
+- Chaque panneau affiche le nom de ton matériel : processeur, mémoire, disque, carte réseau et carte graphique.
+
+## 1.4.1
+
+- Des flèches remplacent les points devant les débits du réseau.
+
+## 1.4.0
+
+- Le bouton « MAJ » en haut de chaque panneau installe la dernière version.
+- La barre est plus grande et plus lisible.
+
+## 1.3.0
+
+- Nouvel installateur sombre, en plusieurs étapes.
+
+## 1.2.0
+
+- L'installateur a ses propres fenêtres : choix du dossier et avancement.
+- Les panneaux suivent le style de Windows 11.
+
+## 1.1.0
+
+- TaskbarStats s'installe comme une app Windows, sans droits administrateur.
+- Les textes et les symboles utilisent les polices de Windows.
+
+## 1.0.0
+
+- Première version.

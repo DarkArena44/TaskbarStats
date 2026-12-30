@@ -13,10 +13,10 @@ public sealed class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "TaskbarStats");
 
     readonly Sampler _sampler = new();
-    readonly Histories _history = new();
+    readonly Histories _history = Samples.Demo ? Samples.History() : new();
     readonly Updater _updater = new();
     readonly CancellationTokenSource _stop = new();
-    readonly List<BarWindow> _bars = []; // one for each screen of a Mac. A window made before the start of the framework never receives the mouse
+    readonly List<BarWindow> _bars = []; // one for each screen. A window made before the start of the framework never receives the mouse
     PopupWindow? _popup;
     PanelView? _panel;
     PanelKind _kind;
@@ -33,7 +33,8 @@ public sealed class App : Application
             return Checks.RenderPanels(folder);
         }
         if (args is ["--selftest", var file]) return Checks.TestCollectors(file);
-        if (args is ["--probe", var name]) return OperatingSystem.IsMacOS() ? Mac.Probes.Run(name) : 1;
+        Samples.Demo = args.Contains("--demo");
+        if (args is ["--probe", var name]) return Mac.Probes.Run(name);
 
         Directory.CreateDirectory(DataFolder);
         // After an update the old copy needs a moment to close.
@@ -58,7 +59,6 @@ public sealed class App : Application
     // Tiny redraws: the processor is enough, and nothing depends on a graphics driver.
     static AppBuilder Build<T>() where T : Application, new() => AppBuilder.Configure<T>().UsePlatformDetect()
         .With(new FontManagerOptions { DefaultFamilyName = "avares://TaskbarStats/Fonts/Regular#Selawik" })
-        .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software], WmClass = "TaskbarStats", UseDBusMenu = false, EnableIme = false, EnableSessionManagement = false })
         .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Software] })
         .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true });
 
@@ -68,8 +68,8 @@ public sealed class App : Application
     {
         // A strip that runs all day must survive one bad redraw: the next one is a second away.
         Dispatcher.UIThread.UnhandledException += (_, a) => { Trace.WriteLine(a.Exception); a.Handled = true; };
-        // On a Mac, soon enough to come with the menu bar when the mouse calls it over an app in full screen.
-        new DispatcherTimer(TimeSpan.FromMilliseconds(OperatingSystem.IsMacOS() ? 200 : 500), DispatcherPriority.Normal, (_, _) => Follow()).Start();
+        // Soon enough to come with the menu bar when the mouse calls it over an app in full screen.
+        new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => Follow()).Start();
         Follow();
         _ = Task.Run(SampleLoop);
         _updater.Changed += () => _panel?.InvalidateVisual();
@@ -80,12 +80,6 @@ public sealed class App : Application
 
     void Follow()
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            if (_bars.Count == 0) AddBar();
-            _bars[0].Follow();
-            return;
-        }
         var places = Mac.Cocoa.Places();
         var (light, icons) = Mac.Cocoa.MenuBarLook();
         if (light != _light)
@@ -133,7 +127,7 @@ public sealed class App : Application
             {
                 try
                 {
-                    var data = _sampler.Sample();
+                    var data = Samples.Demo ? Samples.Data : _sampler.Sample();
                     await Dispatcher.UIThread.InvokeAsync(() => Show(data));
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Trace.WriteLine(e); }
@@ -146,7 +140,7 @@ public sealed class App : Application
     void Show(Snapshot data)
     {
         _last = data;
-        _history.Push(data);
+        if (!Samples.Demo) _history.Push(data);
         Icons.Prepare([.. data.Cpu.Top, .. data.Ram.Top, .. data.Disk.Top, .. data.Net.Top, .. data.Gpu.Top]);
         UpdateBars(data);
         _panel?.Update(data);
@@ -178,13 +172,11 @@ public sealed class App : Application
     void OpenMenu(BarWindow bar)
     {
         _popup?.Close();
-        var items = new List<(string, bool, Action)>
-        {
+        Open(bar, new MenuView(
+        [
             ("Lancer au démarrage", Installation.Autostart, () => { Installation.Autostart = !Installation.Autostart; _popup?.Close(); }),
             ("Quitter", false, Quit),
-        };
-        if (OperatingSystem.IsLinux()) items.Add(("Désinstaller", false, () => { Installation.Remove(); Quit(); }));
-        Open(bar, new MenuView([.. items]), bar.View.Width / 2);
+        ]), bar.View.Width / 2);
     }
 
     PopupWindow Open(BarWindow bar, View view, double centre)

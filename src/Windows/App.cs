@@ -18,7 +18,7 @@ public sealed class App : Application
     const string ThemeKey = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
     readonly Sampler _sampler = new();
-    readonly Histories _history = new();
+    readonly Histories _history = Samples.Demo ? Samples.History() : new();
     readonly Updater _updater = new();
     readonly CancellationTokenSource _stop = new();
     BarWindow? _bar;
@@ -32,6 +32,7 @@ public sealed class App : Application
     {
         if (args is ["--snapshot", var folder]) return Checks.RenderPanels(folder);
         if (args is ["--selftest", var file]) return Checks.TestCollectors(file);
+        Samples.Demo = args.Contains("--demo");
 
         using var single = CreateMutex();
         if (single is null) return 0;
@@ -80,7 +81,7 @@ public sealed class App : Application
             {
                 try
                 {
-                    var data = _sampler.Sample();
+                    var data = Samples.Demo ? Samples.Data : _sampler.Sample();
                     await Dispatcher.InvokeAsync(() => Show(data));
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { Trace.WriteLine(e); }
@@ -93,7 +94,7 @@ public sealed class App : Application
     void Show(Snapshot data)
     {
         _last = data;
-        _history.Push(data);
+        if (!Samples.Demo) _history.Push(data);
         Icons.Prepare([.. data.Cpu.Top, .. data.Ram.Top, .. data.Disk.Top, .. data.Net.Top, .. data.Gpu.Top]);
         _bar?.View.Update(data, Registry.GetValue(ThemeKey, "SystemUsesLightTheme", 0) is 1);
         _panel?.View.Update(data);

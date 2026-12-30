@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Controls.Presenters;
@@ -37,40 +36,31 @@ public abstract class PlainWindow : Window
 
     /// <summary>The window of macOS itself.</summary>
     protected nint Native => (TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? 0;
-
-    protected Avalonia.Platform.Screen MainScreen => Screens.Primary ?? Screens.All[0];
 }
 
-/// <summary>The strip: at the top of a Mac under its camera, in the menu bar when the screen has no notch, on the panel at the bottom of a Linux desktop.</summary>
+/// <summary>The strip: at the top of a Mac under its camera, in the menu bar when the screen has no notch.</summary>
 public sealed class BarWindow : PlainWindow
 {
-    static readonly string Saved = Path.Combine(App.DataFolder, "position");
-    PixelPoint _grabbed, _start, _last;
-    bool _pressed, _moved, _prepared;
+    bool _pressed, _prepared;
     Mac.Cocoa.Place _place;
 
     /// <summary>Room for the menus of the apps that have many. macOS does not say where they end.</summary>
     const double Menus = 660;
-    PixelPoint? _chosen = ReadChosen();
 
     public BarView View { get; }
     public event Action? MenuAsked;
 
-    public BarWindow() : this(new BarView { Backdrop = OperatingSystem.IsMacOS() ? null : PanelBackdrop }) { }
+    public BarWindow() : this(new BarView()) { }
 
     BarWindow(BarView view) : base(view)
     {
         View = view;
         View.Cursor = new Cursor(StandardCursorType.Hand);
         ShowActivated = false;
-        X11Properties.SetNetWmWindowType(this, X11NetWmWindowType.Dock);
     }
 
     /// <summary>Black and round at the bottom, as if the camera of the Mac were longer.</summary>
     internal static void NotchBackdrop(Px p, double width, double height) => p.Box(0, -20, width, height + 20, 12, Px.Brush("#000000"));
-
-    internal static void PanelBackdrop(Px p, double width, double height) =>
-        p.Frame(Px.Pen(Look.Border, 1), 0.5, 0.5, width - 1, height - 1, 6, Px.Brush("#202020"));
 
     internal Mac.Cocoa.Place Place => _place;
 
@@ -101,52 +91,15 @@ public sealed class BarWindow : PlainWindow
         _place = place;
     }
 
-    /// <summary>On the panel of a Linux desktop. Called often: screens, panels and full screen films come and go.</summary>
-    public void Follow()
-    {
-        if (Linux.X11.IsFullScreen())
-        {
-            Hide();
-            return;
-        }
-        PixelRect screen = MainScreen.Bounds, free = MainScreen.WorkingArea;
-        double scale = MainScreen.Scaling;
-        int panel = screen.Bottom - free.Bottom;
-        bool large = panel <= 0 || panel >= BarView.LargeSize.Height * scale;
-        if (View.Large != large) View.Large = large;
-        int width = (int)Math.Ceiling(View.Width * scale), height = (int)Math.Ceiling(View.Height * scale);
-        // In the middle of the panel, away from its menu and its clock; without a panel, in the left corner as on Windows.
-        var place = _chosen is { } c ? new PixelPoint(screen.X + c.X, screen.Y + c.Y)
-            : panel > 0 ? new PixelPoint(screen.X + (screen.Width - width) / 2, screen.Bottom - panel + (panel - height) / 2)
-            : new PixelPoint(free.X, free.Bottom - height);
-        place = new PixelPoint(Math.Clamp(place.X, screen.X, Math.Max(screen.X, screen.Right - width)), Math.Clamp(place.Y, screen.Y, Math.Max(screen.Y, screen.Bottom - height)));
-        if (!_pressed && Position != place) Position = place;
-        if (!IsVisible) Show();
-    }
-
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _pressed = true;
-        _moved = false;
-        _start = Position;
-        if (OperatingSystem.IsLinux()) _grabbed = Linux.X11.Mouse();
-    }
-
-    protected override void OnPointerMoved(PointerEventArgs e)
-    {
-        if (!_pressed || OperatingSystem.IsMacOS()) return;
-        // Asked to the screen: a place inside a window that is itself moving says nothing.
-        var by = Linux.X11.Mouse() - _grabbed;
-        if (!_moved && Math.Abs(by.X) + Math.Abs(by.Y) < 8) return;
-        _moved = true;
-        Position = _last = _start + by;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) _pressed = true;
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        // On a Mac, a click with the control key is a right click.
-        bool menu = e.InitialPressMouseButton == MouseButton.Right || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        // A click with the control key is a right click.
+        bool menu = e.InitialPressMouseButton == MouseButton.Right || e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (menu)
         {
             _pressed = false;
@@ -155,21 +108,7 @@ public sealed class BarWindow : PlainWindow
         }
         if (e.InitialPressMouseButton != MouseButton.Left || !_pressed) return;
         _pressed = false;
-        if (_moved) Remember(_last - MainScreen.Bounds.TopLeft);
-        else View.ClickAt(e.GetPosition(View));
-    }
-
-    static PixelPoint? ReadChosen()
-    {
-        try { return PixelPoint.Parse(File.ReadAllText(Saved)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return null; }
-    }
-
-    void Remember(PixelPoint place)
-    {
-        _chosen = place;
-        try { File.WriteAllText(Saved, string.Create(CultureInfo.InvariantCulture, $"{place.X},{place.Y}")); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* until the next start */ }
+        View.ClickAt(e.GetPosition(View));
     }
 }
 
@@ -188,7 +127,7 @@ public sealed class PopupWindow : PlainWindow
         _view = view;
         Closing += (_, _) => _closing = true;
         Deactivated += (_, _) => Leave();
-        if (OperatingSystem.IsMacOS()) Mac.Cocoa.WatchClicks(Leave);
+        Mac.Cocoa.WatchClicks(Leave);
     }
 
     void Leave()
@@ -201,10 +140,9 @@ public sealed class PopupWindow : PlainWindow
     /// <summary>"centre" is in the strip, in its units.</summary>
     public void ShowBy(BarWindow bar, double centre)
     {
-        Action place = OperatingSystem.IsMacOS() ? () => PlaceUnder(bar, centre) : () => PlaceNear(bar, centre);
-        place();
-        SizeChanged += (_, _) => place();
-        Opened += (_, _) => place();
+        PlaceUnder(bar, centre);
+        SizeChanged += (_, _) => PlaceUnder(bar, centre);
+        Opened += (_, _) => PlaceUnder(bar, centre);
         Show();
         Activate();
     }
@@ -219,20 +157,6 @@ public sealed class PopupWindow : PlainWindow
         if (Native == 0) return;
         Mac.Cocoa.MakePopup(Native);
         Mac.Cocoa.MoveTopLeft(Native, Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);
-    }
-
-    void PlaceNear(BarWindow bar, double centre)
-    {
-        PixelRect screen = MainScreen.Bounds, free = MainScreen.WorkingArea;
-        double scale = MainScreen.Scaling, gap = Gap * scale, barHeight = bar.View.Height * scale;
-        bool above = bar.Position.Y + barHeight / 2 > screen.Y + screen.Height / 2.0;
-        double room = above ? bar.Position.Y - free.Y : free.Bottom - bar.Position.Y - barHeight;
-        _view.MaxHeight = Math.Max(100, (room - 2 * gap) / scale);
-        _view.Measure(Size.Infinity);
-        double width = _view.DesiredSize.Width * scale, height = _view.DesiredSize.Height * scale;
-        double left = Math.Clamp(bar.Position.X + centre * scale - width / 2, free.X + gap, Math.Max(free.X + gap, free.Right - gap - width));
-        double top = above ? Math.Min(bar.Position.Y, free.Bottom) - gap - height : bar.Position.Y + barHeight + gap;
-        Position = new PixelPoint((int)left, (int)top);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

@@ -12,8 +12,8 @@ rm -rf "$work"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/
 dotnet publish src/Desktop/TaskbarStats.Desktop.csproj -c Release -r "osx-$cpu" -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o "$app/Contents/MacOS" --nologo "$@"
 
 for size in 16 32 128 256; do
-    sips -z $size $size installer/linux/taskbarstats.png --out "$work/app.iconset/icon_${size}x$size.png" > /dev/null
-    [ $size = 256 ] || sips -z $((size * 2)) $((size * 2)) installer/linux/taskbarstats.png --out "$work/app.iconset/icon_${size}x$size@2x.png" > /dev/null
+    sips -z $size $size installer/mac/icon.png --out "$work/app.iconset/icon_${size}x$size.png" > /dev/null
+    [ $size = 256 ] || sips -z $((size * 2)) $((size * 2)) installer/mac/icon.png --out "$work/app.iconset/icon_${size}x$size@2x.png" > /dev/null
 done
 iconutil -c icns "$work/app.iconset" -o "$app/Contents/Resources/app.icns"
 cp LICENSE "$app/Contents/Resources/"

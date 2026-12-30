@@ -9,7 +9,7 @@ public static partial class Icons
     {
         try
         {
-            using var png = OperatingSystem.IsMacOS() ? Mac.AppIcon.Read(path) : Linux.AppIcon.Read(path);
+            using var png = Mac.AppIcon.Read(path);
             return png is null ? null : Bitmap.DecodeToWidth(png, 40);
         }
         catch (Exception e)

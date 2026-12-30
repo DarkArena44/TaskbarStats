@@ -65,15 +65,17 @@ static partial class Checks
     {
         Directory.CreateDirectory(folder);
         var bar = new BarView { Large = true };
-        bar.Update(Sample, lightTaskbar: false);
+        bar.Update(Samples.Data, lightTaskbar: false);
         Save(bar, folder, "Bar", Px.Brush("#000000"));
 
-        var history = SampleHistory();
+        var history = Samples.History();
+        Icons.Prepare([.. Samples.Data.Cpu.Top, .. Samples.Data.Ram.Top, .. Samples.Data.Disk.Top, .. Samples.Data.Net.Top, .. Samples.Data.Gpu.Top]);
+        Thread.Sleep(3000); // they are read in the background
         var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ");
         foreach (var kind in Enum.GetValues<PanelKind>())
         {
             var view = new PanelView(kind, history, none);
-            view.Update(Sample);
+            view.Update(Samples.Data);
             Save(view, folder, kind.ToString(), null);
         }
         return 0;
@@ -84,61 +86,5 @@ static partial class Checks
     {
         Save(view, Path.Combine(folder, name + ".png"), 2, background);
         Save(view, Path.Combine(folder, name + "-100.png"), 1, background);
-    }
-
-    const double Mo = 1024 * 1024, Go = 1024 * Mo;
-
-    static ProcessStat P(string name, double value, double value2 = 0) => new(0, name, null, value, value2);
-
-    /// <summary>Sample numbers, with documentation-only network addresses.</summary>
-    static readonly Snapshot Sample = new(
-        new CpuStats
-        {
-            Name = "AMD Ryzen 7 7800X3D", Total = 12, System = 5, User = 7, Uptime = new TimeSpan(12, 0, 48, 0), FrequencyMHz = 1384,
-            Cores = [new(23, true), new(23, true), new(17, true), new(9, true), new(16, false), new(7, false), new(4, false), new(0, false)],
-            Efficiency = new(17, 1818), Performance = new(7, 949), Load1 = 4.15, Load5 = 2.71, Load15 = 2.01,
-            Top = [P("dwm", 53), P("TaskbarStats", 5.5), P("SnippingTool", 4.1), P("claude", 1.1), P("svchost", 1), P("opera", 0.9), P("SearchHost", 0.4), P("explorer", 0.2)],
-        },
-        new RamStats
-        {
-            Name = "32 Go DDR5 6000 MHz", App = 2.02 * Go, Wired = 1.4 * Go, Compressed = 2.64 * Go, Used = 6.06 * Go, Free = 1.94 * Go, Swap = 1.58 * Go,
-            PressurePercent = 55, Pressure = MemoryPressure.Warning,
-            Top = [P("opera", 615 * Mo), P("dwm", 524 * Mo), P("claude", 472 * Mo), P("opera", 472 * Mo), P("opera", 348 * Mo), P("opera", 283 * Mo), P("opera", 258 * Mo), P("opera", 257 * Mo)],
-        },
-        new DiskStats
-        {
-            Name = "Samsung SSD 990 EVO Plus 1TB", Free = 104.7e9, Used = 140.4e9, ReadRate = 328e3, WriteRate = 0, TotalRead = 1.1e12, TotalWritten = 276.37e9, TemperatureC = 27, HealthPercent = 99,
-            Top = [P("claude", 82e3), P("TaskbarStats", 66e3), P("claude", 49e3)],
-        },
-        new NetStats
-        {
-            Name = "Realtek Gaming 2.5GbE", UploadRate = 1e3, DownloadRate = 1e3, Online = true, LatencyMs = 29.92, JitterMs = 23.91, Connectivity = [.. Enumerable.Repeat(true, 90)],
-            TotalUpload = 264.1e6, TotalDownload = 18.7e9, NetworkName = null, InterfaceName = "Wi-Fi", InterfaceUp = true,
-            MacAddress = "00:00:5e:00:53:01", LocalIp = "192.0.2.10", PublicIp = "2001:db8:1234:5678:9abc:def0:1234:5678", CountryCode = "FR", ProcessRatesAvailable = true,
-            Top = [P("TaskbarStats", 0), P("MsMpEng", 0), P("claude", 0), P("claude", 0), P("opera", 0), P("Discord", 0), P("SearchHost", 0), P("explorer", 0)],
-        },
-        new GpuStats
-        {
-            Name = "NVIDIA GeForce RTX 4070 SUPER", Load = 25, VideoDecodeLoad = 0, MemoryUsed = 206.4 * Mo, MemoryPercent = 40, RefreshRate = 60,
-            Top = [P("dwm", 27), P("System", 0), P("StartMenuExperienceHost", 0), P("SearchHost", 0), P("ShellExperienceHost", 0), P("Discord", 0), P("opera", 0), P("Widgets", 0)],
-        });
-
-    static Histories SampleHistory()
-    {
-        var random = new Random(4);
-        var h = new Histories();
-        for (int i = 0; i < 100; i++)
-        {
-            double spike = Math.Pow(random.NextDouble(), 6);
-            h.Cpu.Push(12 + 70 * spike);
-            h.Ram.Push(76 + 2 * random.NextDouble());
-            h.DiskRead.Push(430e6 * Math.Pow(random.NextDouble(), 9));
-            h.DiskWrite.Push(65.9e6 * Math.Pow(random.NextDouble(), 14));
-            h.Upload.Push(837e3 * Math.Pow(random.NextDouble(), 18));
-            h.Download.Push(2e6 * Math.Pow(random.NextDouble(), 14));
-            h.Gpu.Push(12 + 50 * spike);
-            h.GpuMemory.Push(38 + 30 * spike);
-        }
-        return h;
     }
 }

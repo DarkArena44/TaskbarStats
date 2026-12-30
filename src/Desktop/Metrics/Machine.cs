@@ -3,16 +3,16 @@ using System.Net.NetworkInformation;
 
 namespace TaskbarStats.Metrics;
 
-/// <summary>What macOS and Linux each measure in their own way. Used from one thread at a time, except the network members.</summary>
+/// <summary>What macOS measures in its own way. Used from one thread at a time, except the network members.</summary>
 internal abstract class Machine : IDisposable
 {
-    public static readonly Machine Current = OperatingSystem.IsMacOS() ? new Mac.MacMachine() : new Linux.LinuxMachine();
+    public static readonly Machine Current = new Mac.MacMachine();
 
     /// <summary>All processes, with their rates since the previous call.</summary>
     public abstract List<Proc> Processes(double seconds);
     public abstract string? PathOf(int pid);
 
-    /// <summary>These leave Top empty: it is the same work on every system.</summary>
+    /// <summary>These leave Top empty: the sampler fills them.</summary>
     public abstract CpuStats Cpu();
     public abstract RamStats Ram();
     public abstract DiskStats Disk();

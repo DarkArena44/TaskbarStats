@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=TaskbarStats
-Comment=Processeur, mémoire, disque, réseau et carte graphique
-Exec=AppRun
-Icon=taskbarstats
-Categories=System;Monitor;

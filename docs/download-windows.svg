@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="64" viewBox="0 0 270 64" role="img" aria-label="Télécharger pour Windows 10 et 11">
+  <rect x="1" y="1" width="268" height="62" rx="12" fill="#2F6FE0" stroke="#5C96F5"/>
+  <path transform="translate(24 20)" fill="#fff" d="M0 0h11v11H0zM13 0h11v11H13zM0 13h11v11H0zM13 13h11v11H13z"/>
+  <g fill="#fff" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif">
+    <text x="66" y="27" font-size="12.5" opacity=".8">Télécharger pour</text>
+    <text x="66" y="46" font-size="18" font-weight="600">Windows 10 et 11</text>
+  </g>
+</svg>

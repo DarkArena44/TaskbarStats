@@ -5,8 +5,7 @@ namespace TaskbarStats;
 
 public sealed partial class Updater
 {
-    static readonly string Installer = OperatingSystem.IsLinux() ? "TaskbarStats-Linux.AppImage"
-        : RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "TaskbarStats-macOS.dmg" : "TaskbarStats-macOS-Intel.dmg";
+    static readonly string Installer = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "TaskbarStats-macOS.dmg" : "TaskbarStats-macOS-Intel.dmg";
     static readonly string Folder = Path.Combine(App.DataFolder, "update");
 
     /// <summary>The new version is in place and starting: this one must end.</summary>
@@ -15,17 +14,10 @@ public sealed partial class Updater
     async Task Install(string file)
     {
         if (Installation.Target is not { } target) throw new IOException("This copy is not installed");
-        string? error = await Task.Run(() => OperatingSystem.IsLinux() ? InstallImage(file) : InstallBundle(file, target));
+        string? error = await Task.Run(() => InstallBundle(file, target));
         if (error is not null) throw new IOException(error);
-        if (OperatingSystem.IsLinux()) Process.Start(target, ["--takeover"]).Dispose();
-        else Process.Start("/usr/bin/open", ["-n", target, "--args", "--takeover"]).Dispose();
+        Process.Start("/usr/bin/open", ["-n", target, "--args", "--takeover"]).Dispose();
         Replaced?.Invoke();
-    }
-
-    static string? InstallImage(string file)
-    {
-        Installation.Replace(file, move: true);
-        return null;
     }
 
     static string? InstallBundle(string file, string target)

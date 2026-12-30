@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The app for macOS and Linux. It shares everything outside src/Windows with the Windows app. -->
+  <!-- The app for macOS. It shares everything outside src/Windows with the Windows app. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -11,7 +11,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <SelfContained>true</SelfContained>
-    <!-- Not every Linux has the ICU library, and the app writes its French numbers itself. -->
+    <!-- The app writes its French numbers itself, without a library for every language. -->
     <InvariantGlobalization>true</InvariantGlobalization>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>

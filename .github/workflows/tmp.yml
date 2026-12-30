@@ -9,6 +9,102 @@ permissions:
 
 jobs:
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+      - name: Render the panels with sample data
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--snapshot', 'shots' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - name: Test the collectors on this machine
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\TaskbarStats.exe '--selftest', 'selftest.json' -Wait -PassThru
+          if (Test-Path selftest.json) { Get-Content selftest.json }
+          if ($p.ExitCode) { exit 1 }
+      - name: Test the collectors without administrator rights
+        shell: pwsh
+        run: |
+          runas /trustlevel:0x20000 "$PWD\dist\TaskbarStats.exe --selftest $PWD\selftest-user.json"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path selftest-user.json); $i++) { Start-Sleep 1 }
+          Start-Sleep 1
+          $result = Get-Content selftest-user.json -Raw | ConvertFrom-Json
+          $result.shown.Disk | ConvertTo-Json -Depth 1
+          Write-Host "Per-process network available: $($result.shown.Net.ProcessRatesAvailable)"
+          if ($result.failures) { throw ($result.failures -join ', ') }
+      - name: Run it in the real taskbar
+        shell: pwsh
+        run: ./tests/live.ps1
+      - name: Update an old version with its button
+        shell: pwsh
+        run: ./tests/update.ps1
+      - name: Install, update and remove it
+        shell: pwsh
+        run: ./tests/installer.ps1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows
+          path: |
+            dist/TaskbarStats-Setup.exe
+            shots
+            selftest.json
+      - name: Pictures
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item shots\setup-*; Compress-Archive shots\* shots.zip
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\shots.zip"))
+          for ($i = 0; $i -lt $b.Length; $i += 8000) { "B64windows:" + $b.Substring($i, [Math]::Min(8000, $b.Length - $i)) }
+
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xfce4-panel xfwm4 dbus-x11 xdotool wmctrl imagemagick x11-utils x11-apps fuse3 squashfs-tools
+      - name: Build
+        run: ./build-linux.sh
+      - name: Render the panels with sample data
+        run: xvfb-run dist/TaskbarStats-Linux.AppImage --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/TaskbarStats-Linux.AppImage --selftest selftest.json || { cat selftest.json; exit 1; }
+      - name: Run it on a desktop
+        run: tests/live-linux.sh dist/TaskbarStats-Linux.AppImage
+      - name: Install, update and remove it
+        run: |
+          tests/old-version.sh build-linux.sh
+          tests/update-linux.sh old/dist/TaskbarStats-Linux.AppImage dist/TaskbarStats-Linux.AppImage
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: linux
+          path: |
+            dist/TaskbarStats-Linux.AppImage
+            shots
+            selftest.json
+      - name: Pictures
+        if: always()
+        run: |
+          cp selftest.json shots/ || true
+          (cd shots && zip -qr ../shots.zip *.png *.json)
+          base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64linux:/'
+
   mac:
     strategy:
       fail-fast: false
@@ -31,8 +127,16 @@ jobs:
           echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
       - name: Build
         run: ./build-mac.sh ${{ matrix.cpu }}
+      - name: Render the panels with sample data
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --selftest selftest.json || { cat selftest.json; exit 1; }
       - name: Run it under the menu bar
-        run: bash tests/dbg.sh dist/${{ matrix.file }}
+        run: tests/live-mac.sh dist/${{ matrix.file }}
+      - name: Update an old version with its button
+        run: |
+          tests/old-version.sh build-mac.sh ${{ matrix.cpu }}
+          tests/update-mac.sh old/dist/${{ matrix.file }} dist/${{ matrix.file }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -45,6 +149,6 @@ jobs:
         if: always()
         run: |
           cp selftest.json shots/ || true
-          (cd shots && zip -qr ../shots.zip *.png *.json *.log)
+          (cd shots && zip -qr ../shots.zip *.png *.json)
           base64 < shots.zip | tr -d '\n' | fold -w 8000 | sed 's/^/B64${{ matrix.cpu }}:/'
 

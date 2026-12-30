@@ -97,7 +97,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { cpu: arm64, runner: macos-15, file: TaskbarStats-macOS.dmg }
+          - { cpu: arm64, runner: macos-latest, file: TaskbarStats-macOS.dmg }
           - { cpu: x64, runner: macos-15-intel, file: TaskbarStats-macOS-Intel.dmg }
     runs-on: ${{ matrix.runner }}
     env:

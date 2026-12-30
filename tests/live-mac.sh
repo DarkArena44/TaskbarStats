@@ -2,6 +2,9 @@
 # Installs the disk image, starts the app, clicks every item of the strip and takes screenshots. Argument: the disk image.
 . "$(dirname "$0")/desktop-mac.sh"
 install "$1"
+# Not the desktop: there, a click makes macOS put the windows aside.
+open -a TextEdit README.md
+for _ in $(seq 20); do sleep 0.5; read -r ox oy ow oh <<< "$("$tool" windows TextEdit | head -1)" && break; done
 open_app
 read -r x y w h <<< "$(windows)"
 echo "Strip: $x,$y $w x $h on a screen of $screen, below $edge"
@@ -26,12 +29,15 @@ read -r _ top _ _ <<< "$(windows | awk '$4 > 200')"
 echo 'ok: a second click closes the panel'
 "$tool" click $(at 11); sleep 1.5
 [ "$(count)" = 2 ] || fail 'The panel did not open again'
-"$tool" click 60 $((edge + 500)); sleep 1.5
+"$tool" click $((ox + 20)) $((oy + oh - 20)); sleep 1.5
 [ "$(count)" = 1 ] || fail 'A click elsewhere did not close the panel'
 echo 'ok: a click elsewhere closes the panel'
 "$tool" rightclick $(at 11); sleep 1.5; shot menu
 [ "$(count)" = 2 ] || fail 'The menu did not open'
 "$tool" escape; sleep 1.5
 [ "$(count)" = 1 ] || fail 'Escape did not close the menu'
+"$tool" controlclick $(at 11); sleep 1.5
+[ "$(windows | awk '$4 > 40 && $4 < 200' | wc -l | tr -d ' ')" = 1 ] || fail 'A click with the control key did not open the menu'
+"$tool" escape; sleep 1
 echo 'ok: the menu opens and closes'
 kill "$pid"

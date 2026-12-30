@@ -108,7 +108,6 @@ public sealed class BarWindow : PlainWindow
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        Console.Error.WriteLine($"DBG P {e.GetCurrentPoint(this).Properties.PointerUpdateKind}");
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         _pressed = true;
         _moved = false;
@@ -128,7 +127,6 @@ public sealed class BarWindow : PlainWindow
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        Console.Error.WriteLine($"DBG R {e.InitialPressMouseButton} {_pressed} {_moved}");
         // On a Mac, a click with the control key is a right click.
         bool menu = e.InitialPressMouseButton == MouseButton.Right || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (menu)
@@ -170,10 +168,10 @@ public sealed class PopupWindow : PlainWindow
     public PopupWindow(View view) : base(view)
     {
         _view = view;
-        Closing += (_, _) => _closing = true; Activated += (_, _) => Console.Error.WriteLine("DBG Activated"); Opened += (_, _) => Console.Error.WriteLine("DBG Opened");
+        Closing += (_, _) => _closing = true;
         Deactivated += (_, _) =>
         {
-            Console.Error.WriteLine("DBG Deactivated"); if (_closing) return;
+            if (_closing) return;
             Left?.Invoke();
             Close();
         };

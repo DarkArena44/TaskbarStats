@@ -7,7 +7,7 @@ permissions:
 jobs:
   drives:
     strategy:
-      matrix: { n: [1, 2, 3] }
+      matrix: { n: [1, 2, 3, 4, 5] }
     runs-on: ubuntu-24.04
     env: { AVALONIA_TELEMETRY_OPTOUT: 1 }
     steps:
@@ -19,5 +19,6 @@ jobs:
           dotnet publish src/Desktop/TaskbarStats.Desktop.csproj -c Release -r linux-x64 -o out --nologo -v q; wait
           D=$(ls -d /sys/block/nvme0n1 /sys/block/sda 2>/dev/null | head -1)
           (for i in $(seq 9); do echo "S $(cat $D/stat)"; sleep 1; done) &
-          strace -f -s 200 -e trace=openat,pread64,read,preadv,write -o t.txt out/TaskbarStats --selftest s.json || true
-          grep -A20 failures s.json | head -8; echo "== strace $D"; grep -A2 "block.*/stat" t.txt | head -40; grep -c 8388608 t.txt; grep 8388608 t.txt | cut -c1-200 | head; grep mountinfo t.txt | head -3
+          echo "== $D"; out/TaskbarStats --selftest s.json || true; grep -A3 failures s.json; grep '"WriteRate' s.json
+          for k in 1 2 3 4 5 6; do dd if=/dev/zero of=$HOME/y$k bs=8M count=1 oflag=sync 2>/dev/null; sleep 1; cat $D/stat; done
+          df $HOME; cat /proc/self/mountinfo | grep " / / "; for i in 1 2; do out/TaskbarStats --selftest s.json || true;  grep -A3 failures s.json; done

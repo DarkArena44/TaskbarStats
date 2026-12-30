@@ -6,22 +6,25 @@ permissions:
   contents: read
 jobs:
   dmg:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - run: |
-          mkdir shots; pip3 install --break-system-packages -q dmgbuild==1.6.5
-          curl -sSfLo old.dmg https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg
-          hdiutil attach -nobrowse -readonly -quiet -mountpoint "$PWD/old" old.dmg; ditto old/TaskbarStats.app app/TaskbarStats.app; hdiutil detach -quiet old
-          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats new.dmg; ls -l old.dmg new.dmg
-          mkdir small; git fetch -q --depth 1 origin main; for f in background.png background@2x.png; do git show "FETCH_HEAD:installer/mac/$f" > "small/$f"; done
-          cp -R installer installer.new; cp small/* installer/mac/
-          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats small.dmg
-          cp installer.new/mac/*.png installer/mac/
-          for n in old small new; do
+          sw_vers; mkdir shots; pip3 install --break-system-packages -q dmgbuild==1.6.5
+          for f in macOS macOS-Intel; do curl -sSfLo $f.dmg https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-$f.dmg; done
+          hdiutil attach -nobrowse -readonly -quiet -mountpoint "$PWD/old" macOS.dmg; ditto old/TaskbarStats.app app/TaskbarStats.app; hdiutil detach -quiet old
+          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats new.dmg
+          mv installer/mac/background@2x.png .
+          dmgbuild -s installer/mac/dmg.py -D app=app/TaskbarStats.app TaskbarStats png.dmg
+          for n in macOS macOS-Intel new png; do
             open $n.dmg; sleep 8; screencapture -x shots/mac-$n.png
             osascript -e 'tell application "Finder" to set bounds of front window to {200, 100, 1130, 720}' || true
-            sleep 3; screencapture -x shots/mac-$n-big.png; ls -la /Volumes/TaskbarStats
+            sleep 3; screencapture -x shots/mac-$n-big.png
+            osascript -e 'tell application "Finder" to get background picture of icon view options of front window' || true
             osascript -e 'tell application "Finder" to close windows' || true; hdiutil detach -force -quiet /Volumes/TaskbarStats; sleep 3
           done
       - name: Pictures

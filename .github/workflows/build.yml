@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,16 +53,90 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: TaskbarStats
+          name: windows
           path: |
             dist/TaskbarStats-Setup.exe
+            shots
+            selftest.json
+
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xfce4-panel xfwm4 dbus-x11 xdotool wmctrl imagemagick x11-utils x11-apps fuse3 squashfs-tools
+      - name: Build
+        run: ./build-linux.sh
+      - name: Render the panels with sample data
+        run: xvfb-run dist/TaskbarStats-Linux.AppImage --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/TaskbarStats-Linux.AppImage --selftest selftest.json || { cat selftest.json; exit 1; }
+      - name: Run it on a desktop
+        run: tests/live-linux.sh dist/TaskbarStats-Linux.AppImage
+      - name: Install, update and remove it
+        run: |
+          tests/old-version.sh build-linux.sh
+          tests/update-linux.sh old/dist/TaskbarStats-Linux.AppImage dist/TaskbarStats-Linux.AppImage
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: linux
+          path: |
+            dist/TaskbarStats-Linux.AppImage
+            shots
+            selftest.json
+
+  mac:
+    strategy:
+      matrix:
+        include:
+          - { cpu: arm64, runner: macos-15, file: TaskbarStats-macOS.dmg }
+          - { cpu: x64, runner: macos-15-intel, file: TaskbarStats-macOS-Intel.dmg }
+    runs-on: ${{ matrix.runner }}
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q dmgbuild==1.6.5
+          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: ./build-mac.sh ${{ matrix.cpu }}
+      - name: Render the panels with sample data
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --snapshot shots
+      - name: Test the collectors on this machine
+        run: dist/mac/TaskbarStats.app/Contents/MacOS/TaskbarStats --selftest selftest.json || { cat selftest.json; exit 1; }
+      - name: Run it under the menu bar
+        run: tests/live-mac.sh dist/${{ matrix.file }}
+      - name: Update an old version with its button
+        run: |
+          tests/old-version.sh build-mac.sh ${{ matrix.cpu }}
+          tests/update-mac.sh old/dist/${{ matrix.file }} dist/${{ matrix.file }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: |
+            dist/${{ matrix.file }}
             shots
             selftest.json
 
   # A new version in Directory.Build.props is published once its tests pass; the update button then finds it.
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [windows, linux, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,17 +146,16 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
-        with:
-          name: TaskbarStats
       - run: |
-          file=dist/TaskbarStats-Setup.exe
+          files="windows/dist/TaskbarStats-Setup.exe mac-arm64/dist/TaskbarStats-macOS.dmg mac-x64/dist/TaskbarStats-macOS-Intel.dmg linux/dist/TaskbarStats-Linux.AppImage"
+          ls -l $files
           tag="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             # Released by hand on GitHub, without the installer.
             [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "::error::$GITHUB_REF_NAME holds version $tag"; exit 1; }
-            gh release upload "$tag" $file --clobber || gh release create "$tag" $file --title "TaskbarStats $tag" --generate-notes
+            gh release upload "$tag" $files --clobber || gh release create "$tag" $files --title "TaskbarStats $tag" --generate-notes
           elif gh api "repos/$GH_REPO/git/ref/tags/$tag" > /dev/null 2>&1; then
             echo "$tag is already released"
           else
-            gh release create "$tag" $file --target "$GITHUB_SHA" --title "TaskbarStats $tag" --generate-notes
+            gh release create "$tag" $files --target "$GITHUB_SHA" --title "TaskbarStats $tag" --generate-notes
           fi

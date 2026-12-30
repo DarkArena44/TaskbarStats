@@ -3,7 +3,7 @@
 # Needs macOS, the .NET 10 SDK and "pip3 install dmgbuild==1.6.5".
 set -euo pipefail
 cd "$(dirname "$0")"
-cpu=${1:-arm64}; [ $# = 0 ] || shift
+cpu=${1:-arm64}; shift || true
 name=TaskbarStats-macOS; [ "$cpu" = arm64 ] || name=TaskbarStats-macOS-Intel
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 work=dist/mac app=dist/mac/TaskbarStats.app

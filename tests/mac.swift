@@ -1,0 +1,26 @@
+// Reads and drives the windows of the app, for the macOS tests.
+import AppKit
+
+let args = CommandLine.arguments
+func send(_ type: CGEventType, _ p: CGPoint, _ button: CGMouseButton) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: button)!.post(tap: .cghidEventTap)
+    usleep(60_000)
+}
+switch args[1] {
+case "screen": // width, height, and the height that the camera or the menu bar takes
+    let s = NSScreen.screens[0]
+    print(Int(s.frame.width), Int(s.frame.height), Int(max(s.safeAreaInsets.top, s.frame.maxY - s.visibleFrame.maxY)))
+case "windows": // x y width height, from the top left corner
+    for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]] where w["kCGWindowOwnerName"] as? String == "TaskbarStats" {
+        let b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! CFDictionary)!
+        if b.width > 50 { print(Int(b.minX), Int(b.minY), Int(b.width), Int(b.height)) }
+    }
+case "click", "rightclick":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!), right = args[1] == "rightclick"
+    send(.mouseMoved, p, .left)
+    send(right ? .rightMouseDown : .leftMouseDown, p, right ? .right : .left)
+    send(right ? .rightMouseUp : .leftMouseUp, p, right ? .right : .left)
+case "escape":
+    for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)!.post(tap: .cghidEventTap); usleep(60_000) }
+default: exit(2)
+}

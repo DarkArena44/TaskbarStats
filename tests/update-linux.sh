@@ -3,7 +3,7 @@
 . "$(dirname "$0")/desktop-linux.sh"
 data=$XDG_DATA_HOME/TaskbarStats
 python3 "$(dirname "$0")/server.py" "$2" 2> /dev/null & started="$started $!"
-trap 'pkill -x TaskbarStats; kill $started 2> /dev/null || true' EXIT
+trap 'pkill -x TaskbarStats || true; kill $started 2> /dev/null || true' EXIT
 "$1" &
 for _ in $(seq 40); do sleep 0.5; [ "$(count)" = 1 ] && break; done
 sleep 2

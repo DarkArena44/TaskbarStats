@@ -17,6 +17,7 @@ static partial class Checks
         Prepare(sampler);
         Snapshot s = sampler.Sample();
         double slowest = 0, written = 0;
+        bool traffic = false;
         string scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskbarStats.test");
         using var disk = new FileStream(scratch, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough | FileOptions.DeleteOnClose);
         using var http = new System.Net.Http.HttpClient();
@@ -29,6 +30,7 @@ static partial class Checks
             s = sampler.Sample();
             written = Math.Max(written, s.Disk.WriteRate);
             slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+            traffic |= s.Net.Top.Any(p => p.Name == "TaskbarStats" && p.Value > 0);
         }
 
         var failures = new List<string>();
@@ -45,7 +47,7 @@ static partial class Checks
         Check(s.Net.PublicIp is not null, "public ip");
         Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
         Check(s.Cpu.Name is not null && s.Ram.Name is not null && s.Disk.Name is not null && s.Net.Name is not null, "hardware names");
-        Check(!s.Net.ProcessRatesAvailable || s.Net.Top.Any(p => p.Name == "TaskbarStats" && p.Value > 0), "network of this process");
+        Check(!s.Net.ProcessRatesAvailable || traffic, "network of this process");
         Check(slowest < 300, $"sampling time {slowest:0} ms");
 
         // Addresses stay out of public build logs.

@@ -10,7 +10,7 @@ open_app
 read -r x y w h <<< "$(windows)"
 echo "Strip: $x,$y $w x $h on a screen of $screen, below $edge"
 middle=$((2 * x + w - screen))
-[ "${middle#-}" -le 2 ] || fail 'The strip is not in the middle'
+[ "$middle" -ge -2 ] && { [ "$middle" -le 2 ] || [ "$screen" -lt 1600 ]; } || fail 'The strip is not in the middle, or right of it on a small screen'
 [ "$y" = "$edge" ] || fail 'The strip is not at the top'
 pid=$(pgrep -n -x TaskbarStats)
 seconds() { ps -o time= -p "$pid" | awk -F'[:.]' '{print $1 * 6000 + $2 * 100 + $3}'; }

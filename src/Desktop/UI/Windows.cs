@@ -48,6 +48,9 @@ public sealed class BarWindow : PlainWindow
     PixelPoint _grabbed, _start, _last;
     bool _pressed, _moved, _prepared;
     Mac.Cocoa.Place _place;
+
+    /// <summary>Room for the menus of the apps that have many. macOS does not say where they end.</summary>
+    const double Menus = 660;
     PixelPoint? _chosen = ReadChosen();
 
     public BarView View { get; }
@@ -71,8 +74,14 @@ public sealed class BarWindow : PlainWindow
 
     internal Mac.Cocoa.Place Place => _place;
 
-    /// <summary>In the menu bar of a Mac, or under its camera when that is in the way. Comes and goes with the menu bar.</summary>
-    internal void Follow(Mac.Cocoa.Place place)
+    /// <summary>In points of macOS.</summary>
+    internal double Left { get; private set; }
+
+    /// <summary>
+    /// In the menu bar of a Mac, or under its camera when that is in the way. Comes and goes with the menu bar.
+    /// In the middle, or on a small screen between the menus and the icons.
+    /// </summary>
+    internal void Follow(Mac.Cocoa.Place place, double icons)
     {
         if (!IsVisible) Show();
         if (Native == 0) return;
@@ -84,7 +93,10 @@ public sealed class BarWindow : PlainWindow
             double shrink = place.Camera > 0 ? 1 : Math.Min(1, place.Menu / BarView.SmallSize.Height);
             if (View.Shrink != shrink) View.Shrink = shrink;
             View.Backdrop = place.Camera > 0 ? NotchBackdrop : null;
-            Mac.Cocoa.MoveTopLeft(Native, Math.Round(place.Screen.X + (place.Screen.Width - View.Width) / 2), place.Screen.Top - place.Camera);
+            double left = (place.Screen.Width - View.Width) / 2;
+            if (place.Camera <= 0) left = Math.Max(0, Math.Min(Math.Max(left, Menus), place.Screen.Width - icons - View.Width));
+            Left = Math.Round(place.Screen.X + left);
+            Mac.Cocoa.MoveTopLeft(Native, Left, place.Screen.Top - place.Camera);
         }
         _place = place;
     }
@@ -203,7 +215,7 @@ public sealed class PopupWindow : PlainWindow
         double top = Math.Min(s.Screen.Top - s.Camera - bar.View.Height, s.Free.Top) - Gap;
         _view.MaxHeight = Math.Max(100, top - s.Free.Y - Gap);
         _view.Measure(Size.Infinity);
-        double width = _view.DesiredSize.Width, left = s.Screen.X + (s.Screen.Width - bar.View.Width) / 2 + centre - width / 2;
+        double width = _view.DesiredSize.Width, left = bar.Left + centre - width / 2;
         if (Native == 0) return;
         Mac.Cocoa.MakePopup(Native);
         Mac.Cocoa.MoveTopLeft(Native, Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);

@@ -88,15 +88,26 @@ internal static unsafe class Cocoa
 
     private static nint _item;
 
-    /// <summary>Whether the menu bar has black text. It follows the wallpaper, and only something inside it is told: an empty item.</summary>
-    public static bool HasLightMenuBar()
+    /// <summary>
+    /// Whether the menu bar has black text, and the width that its icons take on the right.
+    /// Only something inside the menu bar is told: an empty item, which macOS puts at the left of the icons.
+    /// </summary>
+    public static (bool Light, double Icons) MenuBarLook()
     {
         nint pool = objc_autoreleasePoolPush();
         try
         {
             if (_item == 0) _item = Call(SendNumber(Call(Class("NSStatusBar"), "systemStatusBar"), sel_registerName("statusItemWithLength:"), 0), "retain");
-            string? name = Text(Call(Call(Call(_item, "button"), "effectiveAppearance"), "name"));
-            return name is not null && !name.Contains("Dark");
+            nint button = Call(_item, "button"), window = Call(button, "window"), screen = window == 0 ? 0 : Call(window, "screen");
+            string? name = Text(Call(Call(button, "effectiveAppearance"), "name"));
+            double icons = 0;
+            if (screen != 0)
+            {
+                var whole = AreaOf(screen, "frame");
+                icons = whole.X + whole.Width - AreaOf(window, "frame").X;
+                if (icons < 0 || icons > whole.Width * 0.6) icons = 0; // not placed yet, or without room
+            }
+            return (name is not null && !name.Contains("Dark"), icons);
         }
         finally { objc_autoreleasePoolPop(pool); }
     }

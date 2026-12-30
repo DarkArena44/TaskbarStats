@@ -87,7 +87,7 @@ public sealed class App : Application
             return;
         }
         var places = Mac.Cocoa.Places();
-        bool light = Mac.Cocoa.HasLightMenuBar();
+        var (light, icons) = Mac.Cocoa.MenuBarLook();
         if (light != _light)
         {
             _light = light;
@@ -99,7 +99,7 @@ public sealed class App : Application
             _bars[^1].Close();
             _bars.RemoveAt(_bars.Count - 1);
         }
-        for (int i = 0; i < places.Count; i++) _bars[i].Follow(places[i]);
+        for (int i = 0; i < places.Count; i++) _bars[i].Follow(places[i], icons);
     }
 
     void AddBar()

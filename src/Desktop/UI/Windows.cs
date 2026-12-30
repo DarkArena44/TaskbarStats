@@ -169,12 +169,15 @@ public sealed class PopupWindow : PlainWindow
     {
         _view = view;
         Closing += (_, _) => _closing = true;
-        Deactivated += (_, _) =>
-        {
-            if (_closing) return;
-            Left?.Invoke();
-            Close();
-        };
+        Deactivated += (_, _) => Leave();
+        if (OperatingSystem.IsMacOS()) Mac.Cocoa.WatchClicks(Leave);
+    }
+
+    void Leave()
+    {
+        if (_closing) return;
+        Left?.Invoke();
+        Close();
     }
 
     /// <summary>"centre" is in the strip, in its units.</summary>

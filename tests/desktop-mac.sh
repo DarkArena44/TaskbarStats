@@ -9,7 +9,7 @@ read -r screen _ edge <<< "$("$tool" screen)"
 shot() { screencapture -x "shots/mac-$1.png" || true; }
 windows() { "$tool" windows; }
 count() { windows | wc -l | tr -d ' '; }
-fail() { echo "::error::$1"; windows; shot failed; exit 1; }
+fail() { echo "::error::$1"; windows; "$tool" front; cat shots/mac.log; shot failed; exit 1; }
 # Mounts a disk image and copies its app in place, as the user does with the mouse.
 install() {
     hdiutil attach -nobrowse -quiet -mountpoint "$RUNNER_TEMP/disk" "$1"

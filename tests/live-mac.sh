@@ -20,7 +20,7 @@ at() { echo "$((x + w * $1 / 100)) $((y + h / 2))"; }
 for item in cpu:11 ram:28 disk:46 net:70 gpu:91; do
     "$tool" click $(at "${item#*:}"); sleep 4; shot "${item%:*}"
     [ "$(count)" = 2 ] || fail "Panel ${item%:*} did not open"
-    echo "ok: ${item%:*} opens"
+    echo "ok: ${item%:*} opens, focus: $("$tool" front)"
 done
 read -r _ top _ _ <<< "$(windows | awk '$4 > 200')"
 [ "$top" -ge $((y + h)) ] || fail 'The panel does not open under the strip'

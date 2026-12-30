@@ -73,6 +73,31 @@ internal static unsafe class Cocoa
         Call(window, "setHasShadow:", 0);
     }
 
+    // ---- mouse ----
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Block { public nint Kind; public int Flags, Reserved; public delegate* unmanaged<nint, nint, void> Run; public ulong* Description; }
+
+    private static Action? _clickedElsewhere;
+
+    /// <summary>Calls back for each click that goes to another app. The focus is no sign of it: macOS can leave it to the other app all along.</summary>
+    public static void WatchClicks(Action elsewhere)
+    {
+        bool first = _clickedElsewhere is null;
+        _clickedElsewhere = elsewhere;
+        if (!first) return;
+        // A block of Objective-C, as the compiler lays out one without variables. It lives as long as the app.
+        var block = (Block*)NativeMemory.AllocZeroed((nuint)sizeof(Block));
+        var description = (ulong*)NativeMemory.AllocZeroed(2 * sizeof(ulong));
+        description[1] = (ulong)sizeof(Block);
+        *block = new Block { Kind = NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/libSystem.B.dylib"), "_NSConcreteGlobalBlock"), Flags = 1 << 28, Run = &Clicked, Description = description };
+        const nint leftDown = 1 << 1, rightDown = 1 << 3;
+        Call(Call(Class("NSEvent"), "addGlobalMonitorForEventsMatchingMask:handler:", leftDown | rightDown, (nint)block), "retain");
+    }
+
+    [UnmanagedCallersOnly]
+    private static void Clicked(nint block, nint e) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _clickedElsewhere?.Invoke());
+
     // ---- files ----
 
     /// <summary>Free space as the Finder counts it, with what macOS can make free on its own.</summary>

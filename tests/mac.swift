@@ -15,6 +15,8 @@ case "windows": // of this app, or of the one given: x y width height, from the 
         let b = CGRect(dictionaryRepresentation: w["kCGWindowBounds"] as! CFDictionary)!
         if b.width > 50 { print(Int(b.minX), Int(b.minY), Int(b.width), Int(b.height)) }
     }
+case "front": // the app that has the focus
+    print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none")
 case "controlclick":
     let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
     for type in [CGEventType.leftMouseDown, .leftMouseUp] {

@@ -163,5 +163,5 @@ Wait 'the start' { (Running).Count -eq 1 }
 Check ((Running)[0].Path -eq "$folder\TaskbarStats.exe") 'an update stays in the chosen folder'
 Check ((Entry).Count -eq 1) 'there is one installed app'
 Check (-not (Autostart)) 'it does not start with Windows when unticked'
-AsUser "\`"$folder\unins000.exe\`" /VERYSILENT"
+AsUser "`"$folder\unins000.exe`" /VERYSILENT"
 Removed $folder

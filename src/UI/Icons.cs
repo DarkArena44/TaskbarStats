@@ -1,38 +1,32 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace TaskbarStats.UI;
 
 /// <summary>Line icons drawn around their centre, and real icons of running programs.</summary>
-public static class Icons
+public static partial class Icons
 {
-    static readonly Pen Thin = Px.Pen(Theme.Sub, 2), Head = Px.Pen(Theme.Icon, 2);
+    static readonly Pen Thin = Px.Pen(Look.Sub, 2), Head = Px.Pen(Look.Icon, 2);
 
     public static void Pulse(Px p, double cx, double cy) =>
         p.Path(Thin, "M-12,1 H-6 L-3,-12 L1,12 L5,-6 L7,1 H12", cx, cy);
 
     public static void Clock(Px p, double cx, double cy)
     {
-        p.Dc.DrawEllipse(null, Thin, new Point(cx, cy), 12, 12);
+        p.Ellipse(null, Thin, cx, cy, 12, 12);
         p.Path(Thin, "M0,-8 V1 H-7", cx, cy);
     }
 
     public static void Memory(Px p, double cx, double cy)
     {
-        p.Dc.DrawRoundedRectangle(null, Thin, new Rect(cx - 12.5, cy - 8, 25, 16), 3, 3);
+        p.Frame(Thin, cx - 12.5, cy - 8, 25, 16, 3);
         for (int i = -2; i <= 2; i++) p.Line(Thin, cx + i * 4, cy - 10, cx + i * 4, cy - 8);
         for (int i = -2; i <= 2; i++) p.Line(Thin, cx + i * 4, cy + 8, cx + i * 4, cy + 10);
     }
 
     public static void Chip(Px p, double cx, double cy)
     {
-        p.Dc.DrawRectangle(null, Thin, new Rect(cx - 10, cy - 10, 20, 20));
-        p.Dc.DrawRectangle(null, Thin, new Rect(cx - 5, cy - 5, 10, 10));
+        p.Frame(Thin, cx - 10, cy - 10, 20, 20);
+        p.Frame(Thin, cx - 5, cy - 5, 10, 10);
         for (int i = -1; i <= 1; i++)
         {
             double d = i * 5;
@@ -45,8 +39,8 @@ public static class Icons
 
     public static void Globe(Px p, double cx, double cy)
     {
-        p.Dc.DrawEllipse(null, Thin, new Point(cx, cy), 12, 12);
-        p.Dc.DrawEllipse(null, Thin, new Point(cx, cy), 6, 12);
+        p.Ellipse(null, Thin, cx, cy, 12, 12);
+        p.Ellipse(null, Thin, cx, cy, 6, 12);
         p.Path(Thin, "M0,-12 V12 M-12,0 H12 M-10,-6 H10 M-10,6 H10", cx, cy);
     }
 
@@ -54,7 +48,7 @@ public static class Icons
         p.Path(Thin, "M0,-12 V-8 M0,-12 A12,12 0 1 1 -8.5,-8.5 M-5,-5 L0,0", cx, cy);
 
     public static void Dot(Px p, double cx, double cy, bool filled) =>
-        p.Dc.DrawEllipse(filled ? Theme.Sub : null, Thin, new Point(cx, cy), 12, 12);
+        p.Ellipse(filled ? Look.Sub : null, Thin, cx, cy, 12, 12);
 
     /// <summary>half = half of the arrow length, wing = size of the head.</summary>
     public static void Arrow(Px p, double cx, double cy, bool up, Brush brush, double half, double wing, double width)
@@ -73,7 +67,7 @@ public static class Icons
             double y = cy + (i - 1) * 8, k = cx + knobs[i];
             p.Line(Head, cx - 12, y, k - 4, y);
             p.Line(Head, k + 4, y, cx + 12, y);
-            p.Dc.DrawEllipse(null, Head, new Point(k, y), 3.5, 2.5);
+            p.Ellipse(null, Head, k, y, 3.5, 2.5);
         }
     }
 
@@ -85,10 +79,10 @@ public static class Icons
 
     static Icons()
     {
-        // Windows can be slow to give an icon (antivirus, network drives), so never on the UI thread.
+        // The system can be slow to give an icon (antivirus, network drives), so never on the UI thread.
         var loader = new Thread(() => { foreach (var path in Queue.GetConsumingEnumerable()) Cache[path] = Load(path); })
         { IsBackground = true, Name = "Icons" };
-        loader.SetApartmentState(ApartmentState.STA);
+        loader.TrySetApartmentState(ApartmentState.STA);
         loader.Start();
     }
 
@@ -103,45 +97,11 @@ public static class Icons
     {
         if (path is not null && Cache.TryGetValue(path, out var image) && image is not null)
         {
-            p.Dc.DrawImage(image, new Rect(x, cy - 10, 20, 20));
+            p.Image(image, x, cy - 10, 20, 20);
             return;
         }
         // A plain window, as Windows shows programs without an icon.
-        p.Box(x + 1, cy - 8, 18, 16, 3, Theme.Icon);
-        p.Box(x + 3, cy - 3, 14, 9, 1, Theme.Background);
+        p.Box(x + 1, cy - 8, 18, 16, 3, Look.Icon);
+        p.Box(x + 3, cy - 3, 14, 9, 1, Look.Background);
     }
-
-    static ImageSource? Load(string path)
-    {
-        var info = new ShFileInfo();
-        if (SHGetFileInfoW(path, 0, ref info, (uint)Marshal.SizeOf<ShFileInfo>(), 0x100 /* SHGFI_ICON */) == 0 || info.Icon == 0) return null;
-        try
-        {
-            var image = Imaging.CreateBitmapSourceFromHIcon(info.Icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            image.Freeze();
-            return image;
-        }
-        catch (Exception e)
-        {
-            Trace.WriteLine($"Icon of {path}: {e.Message}");
-            return null;
-        }
-        finally { DestroyIcon(info.Icon); }
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct ShFileInfo
-    {
-        public nint Icon;
-        public int IconIndex;
-        public uint Attributes;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string DisplayName;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string TypeName;
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    static extern nint SHGetFileInfoW(string path, uint attributes, ref ShFileInfo info, uint size, uint flags);
-
-    [DllImport("user32.dll")]
-    static extern bool DestroyIcon(nint icon);
 }

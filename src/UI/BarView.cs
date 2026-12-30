@@ -1,12 +1,7 @@
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Input;
-using System.Windows.Media;
-
 namespace TaskbarStats.UI;
 
 /// <summary>The strip shown in the taskbar. Coordinates are pixels of the 2x screenshot.</summary>
-public sealed class BarView : FrameworkElement
+public sealed partial class BarView
 {
     const double BarWidth = 540, BarHeight = 60, LargeGap = 24, LargeScale = 1.25;
 
@@ -18,16 +13,10 @@ public sealed class BarView : FrameworkElement
         [(PanelKind.Cpu, 16, 103), (PanelKind.Ram, 103, 197), (PanelKind.Disk, 197, 292), (PanelKind.Net, 292, 455), (PanelKind.Gpu, 455, 532)];
 
     Snapshot? _data;
-    Brush _text = Theme.White;
+    Brush _text = Look.White;
 
     /// <summary>Second argument: centre of the clicked item, in this view's units.</summary>
     public event Action<PanelKind, double>? Clicked;
-
-    public BarView()
-    {
-        Large = false;
-        Cursor = Cursors.Hand;
-    }
 
     /// <summary>Bigger text, and more room between the items.</summary>
     public bool Large
@@ -47,16 +36,16 @@ public sealed class BarView : FrameworkElement
     public void Update(Snapshot data, bool lightTaskbar)
     {
         _data = data;
-        _text = lightTaskbar ? Brushes.Black : Theme.White;
-        AutomationProperties.SetName(this,
+        _text = lightTaskbar ? Px.Brush("#000000") : Look.White;
+        Say(
             $"CPU {Format.Percent(data.Cpu.Total)}, RAM {Format.Percent(data.Ram.UsedPercent)}, SSD {Format.Percent(data.Disk.UsedPercent)}, " +
             $"envoi {Format.Rate(data.Net.UploadRate)}, téléchargement {Format.Rate(data.Net.DownloadRate)}, GPU {Format.Percent(data.Gpu.Load)}");
         InvalidateVisual();
     }
 
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    void Click(Point p)
     {
-        double x = e.GetPosition(this).X * 2 / Zoom;
+        double x = p.X * 2 / Zoom;
         foreach (var (kind, left, right) in Zones)
         {
             double shift = (int)kind * Gap;
@@ -68,14 +57,13 @@ public sealed class BarView : FrameworkElement
         }
     }
 
-    protected override void OnRender(DrawingContext dc)
+    void Draw(Px p)
     {
-        dc.PushTransform(new ScaleTransform(Zoom / 2, Zoom / 2));
+        p.Zoom(Zoom / 2);
         // Alpha 1: invisible, but it receives the clicks between the letters.
-        dc.DrawRectangle(Px.Brush("#01000000"), null, new Rect(0, 0, BarWidth + 4 * Gap, BarHeight));
+        p.Box(0, 0, BarWidth + 4 * Gap, BarHeight, 0, Px.Brush("#01000000"));
         if (_data is { } d)
         {
-            var p = new Px(dc, VisualTreeHelper.GetDpi(this).PixelsPerDip * Zoom);
             double gap = Gap, net = 3 * gap;
             Item(p, 32, "CPU", d.Cpu.Total);
             Item(p, 126 + gap, "RAM", d.Ram.UsedPercent);
@@ -84,18 +72,18 @@ public sealed class BarView : FrameworkElement
             Rate(p, 314 + net, 46, d.Net.DownloadRate, up: false);
             Item(p, 470 + 4 * gap, "GPU", d.Gpu.Load);
         }
-        dc.Pop();
+        p.Pop();
     }
 
     void Item(Px p, double x, string label, double value)
     {
-        p.Text(label, x, 14, Theme.Caption, _text);
-        p.Text(Format.Percent(value), x, 46, Theme.TaskbarValue, _text);
+        p.Text(label, x, 14, Look.Caption, _text);
+        p.Text(Format.Percent(value), x, 46, Look.TaskbarValue, _text);
     }
 
     void Rate(Px p, double x, double y, double rate, bool up)
     {
         Icons.Arrow(p, x + 7, y, up, _text, 8, 6, 2);
-        p.Text(Format.Rate(rate), x + 24, y, Theme.Caption, _text);
+        p.Text(Format.Rate(rate), x + 24, y, Look.Caption, _text);
     }
 }

@@ -1,10 +1,12 @@
-using System.Windows;
-using System.Windows.Media;
-
 namespace TaskbarStats.UI;
 
+/// <summary>A text style: 12 is 12 pixels on a screen at 100 %.</summary>
+public sealed record TextStyle(double Size, bool Strong = false);
+
+public enum Align { Left, Center, Right }
+
 /// <summary>Colours and text styles, close to those of Windows 11.</summary>
-public static class Theme
+public static class Look
 {
     public static readonly Brush
         Background = Px.Brush("#2C2C2C"), Border = Px.Brush("#454545"),
@@ -19,19 +21,9 @@ public static class Theme
 
     // The sizes of Windows 11: 12 for captions, 14 for text, 20 for titles.
     public static readonly TextStyle
-        Title = new(20, FontWeights.SemiBold),
-        Text = new(14, FontWeights.Normal),
-        Strong = new(14, FontWeights.SemiBold),
-        Caption = new(12, FontWeights.Normal),
-        TaskbarValue = new(12, FontWeights.SemiBold);
-
-    /// <summary>Vertical gradient in absolute coordinates.</summary>
-    public static Brush Gradient(double y0, double y1, Color c0, Color c1)
-    {
-        var b = new LinearGradientBrush(c0, c1, new Point(0, y0), new Point(0, y1)) { MappingMode = BrushMappingMode.Absolute };
-        b.Freeze();
-        return b;
-    }
-
-    public static Color Hex(string s) => (Color)ColorConverter.ConvertFromString(s);
+        Title = new(20, Strong: true),
+        Text = new(14),
+        Strong = new(14, Strong: true),
+        Caption = new(12),
+        TaskbarValue = new(12, Strong: true);
 }

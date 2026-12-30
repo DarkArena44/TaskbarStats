@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The app for macOS and Linux. It shares everything outside src/Windows with the Windows app. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>TaskbarStats</AssemblyName>
+    <RootNamespace>TaskbarStats</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SelfContained>true</SelfContained>
+    <!-- Not every Linux has the ICU library, and the app writes its French numbers itself. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../*.cs;../UI/*.cs;../Metrics/*.cs" LinkBase="Shared" />
+    <AvaloniaResource Include="Fonts/**/*.ttf" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+  </ItemGroup>
+
+</Project>

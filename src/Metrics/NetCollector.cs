@@ -3,18 +3,12 @@ using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
-using System.Text;
-using Microsoft.Diagnostics.Tracing;
-using Microsoft.Diagnostics.Tracing.Session;
 
 namespace TaskbarStats.Metrics;
 
-internal sealed class NetCollector : IDisposable
+/// <summary>Speeds, connection and addresses. Wi-Fi names and the traffic of each process depend on the system.</summary>
+internal sealed partial class NetCollector : IDisposable
 {
-    private static readonly Guid KernelNetwork = new("7DD42A49-5329-4832-8DFD-43D979153A88");
-
     private static readonly IPAddress PingTarget = IPAddress.Parse("1.1.1.1");
 
     private readonly object _lock = new();
@@ -38,7 +32,6 @@ internal sealed class NetCollector : IDisposable
     private double? _latency;
     private string? _publicIp, _country;
 
-    private TraceEventSession? _session;
     private Dictionary<int, (long Down, long Up)> _traffic = [];
     private readonly Queue<(double Seconds, Dictionary<int, (long Down, long Up)> Traffic)> _recentTraffic = new();
     private volatile bool _tracing;
@@ -96,23 +89,23 @@ internal sealed class NetCollector : IDisposable
             }
             _previous = now;
 
-            interfaceName = nic.Name;
+            interfaceName = InterfaceName(nic);
             var bytes = nic.GetPhysicalAddress().GetAddressBytes();
             if (bytes.Length > 0) mac = string.Join(':', bytes.Select(b => b.ToString("x2")));
             ip = nic.GetIPProperties().UnicastAddresses
                 .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString() ?? "–";
 
-            if (nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
+            if (IsWifi(nic))
             {
-                // Asked rarely: Windows shows the location indicator on each SSID query.
+                // Asked rarely: Windows shows the location indicator on each query.
                 if (changed || Stopwatch.GetElapsedTime(_ssidRead).TotalSeconds >= 10)
                 {
                     _ssidRead = Stopwatch.GetTimestamp();
-                    _ssid = ReadSsid(nic.Id);
+                    _ssid = ReadSsid(nic);
                 }
                 name = _ssid;
             }
-            else name = Hardware.Clean(nic.Description);
+            else name = Model(nic);
         }
         _interfaceId = nic?.Id;
 
@@ -124,7 +117,7 @@ internal sealed class NetCollector : IDisposable
                 : null;
             return new NetStats
             {
-                Name = Hardware.Clean(nic?.Description),
+                Name = nic is null ? null : Model(nic),
                 UploadRate = up,
                 DownloadRate = down,
                 Online = _connectivity.TakeLast(3).Any(ok => ok), // one lost ping is not an outage
@@ -140,7 +133,7 @@ internal sealed class NetCollector : IDisposable
                 LocalIp = ip,
                 PublicIp = _publicIp,
                 CountryCode = _country,
-                ProcessRatesAvailable = _tracing,
+                ProcessRatesAvailable = _tracing || !TrafficNeedsRights,
                 Top = top,
             };
         }
@@ -173,51 +166,12 @@ internal sealed class NetCollector : IDisposable
             ?? up.FirstOrDefault(n => n.GetIPProperties().GatewayAddresses.Count > 0);
     }
 
-    private static string? ReadSsid(string interfaceId)
-    {
-        try
-        {
-            if (!Guid.TryParse(interfaceId, out Guid guid)) return null;
-            if (Native.WlanOpenHandle(2, 0, out _, out nint handle) != 0) return null;
-            try
-            {
-                // wlan_intf_opcode_current_connection
-                if (Native.WlanQueryInterface(handle, ref guid, 7, 0, out uint size, out nint data, 0) != 0) return null;
-                try
-                {
-                    // WLAN_CONNECTION_ATTRIBUTES: SSID length at 520, then 32 bytes.
-                    if (size < 556) return null;
-                    int length = Math.Clamp(Marshal.ReadInt32(data, 520), 0, 32);
-                    if (length == 0) return null;
-                    var ssid = new byte[length];
-                    Marshal.Copy(data + 524, ssid, 0, length);
-                    return Encoding.UTF8.GetString(ssid);
-                }
-                finally { Native.WlanFreeMemory(data); }
-            }
-            finally { _ = Native.WlanCloseHandle(handle, 0); }
-        }
-        catch (Exception e)
-        {
-            Trace.WriteLine($"SSID: {e.Message}");
-            return null;
-        }
-    }
-
     private async Task PingLoop(CancellationToken token)
     {
-        using var ping = new Ping();
         while (!token.IsCancellationRequested)
         {
             long start = Stopwatch.GetTimestamp();
-            double? latency = null;
-            try
-            {
-                var reply = await ping.SendPingAsync(PingTarget, 1000);
-                if (reply.Status == IPStatus.Success) latency = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            }
-            catch (Exception e) { Trace.WriteLine($"Ping: {e.Message}"); }
-            latency ??= await TcpLatency();
+            double? latency = await PingLatency() ?? await TcpLatency();
 
             lock (_lock)
             {
@@ -280,53 +234,6 @@ internal sealed class NetCollector : IDisposable
         }
     }
 
-    private void StartTrace()
-    {
-        try
-        {
-            using (var identity = WindowsIdentity.GetCurrent())
-                if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return;
-
-            var session = new TraceEventSession("TaskbarStatsNet") { StopOnDispose = true };
-            _session = session;
-            session.EnableProvider(KernelNetwork, TraceEventLevel.Informational, 0x10 | 0x20); // IPv4, IPv6
-            session.Source.Dynamic.All += OnEvent;
-            _tracing = true;
-            new Thread(() =>
-            {
-                try { session.Source.Process(); }
-                catch (Exception e) { Trace.WriteLine($"ETW: {e.Message}"); }
-                _tracing = false;
-            })
-            { IsBackground = true, Name = "TaskbarStatsNet" }.Start();
-        }
-        catch (Exception e)
-        {
-            Trace.WriteLine($"ETW: {e.Message}");
-            _tracing = false;
-        }
-    }
-
-    private void OnEvent(TraceEvent data)
-    {
-        if (data.ProviderGuid != KernelNetwork) return;
-        int id = (int)data.ID;
-        bool sent = id is 10 or 26 or 42 or 58;
-        if (!sent && id is not (11 or 27 or 43 or 59)) return;
-        try
-        {
-            // The header pid is often not the owner of the socket.
-            int pid = Convert.ToInt32(data.PayloadByName("PID"));
-            long size = Convert.ToInt64(data.PayloadByName("size"));
-            lock (_lock)
-            {
-                var total = _traffic.GetValueOrDefault(pid);
-                _traffic[pid] = sent ? (total.Down, total.Up + size) : (total.Down + size, total.Up);
-            }
-        }
-        catch (Exception e) { Trace.WriteLine($"ETW event: {e.Message}"); }
-    }
-
     private ProcessStat[] DrainTraffic(ProcessTable processes)
     {
         Dictionary<int, (long Down, long Up)> traffic;
@@ -336,7 +243,11 @@ internal sealed class NetCollector : IDisposable
             _traffic = [];
         }
         double lap = _processClock.Lap();
-        if (!_tracing || lap <= 0) return [];
+        if (!_tracing || lap <= 0)
+        {
+            _recentTraffic.Clear();
+            return [];
+        }
         // Over ten seconds: most programs are silent in any given second, and the list would be empty.
         _recentTraffic.Enqueue((lap, traffic));
         while (_recentTraffic.Count > 10) _recentTraffic.Dequeue();
@@ -353,7 +264,7 @@ internal sealed class NetCollector : IDisposable
     {
         NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _stop.Cancel();
-        _session?.Dispose();
+        StopTrace();
         _http.Dispose();
     }
 }

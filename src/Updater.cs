@@ -6,11 +6,14 @@ using System.Net.Http;
 
 namespace TaskbarStats;
 
-/// <summary>Installs the latest release when the user asks. The installer closes this copy and starts the new one.</summary>
-public sealed class Updater
+/// <summary>Installs the latest release when the user asks. The new copy replaces this one.</summary>
+public sealed partial class Updater
 {
-    const string Releases = "https://github.com/DarkArena44/TaskbarStats/releases", Installer = "TaskbarStats-Setup.exe";
-    static readonly string Folder = Path.Combine(Path.GetTempPath(), "TaskbarStats-update");
+#if TEST_UPDATE
+    const string Releases = "http://127.0.0.1:8765/releases";
+#else
+    const string Releases = "https://github.com/DarkArena44/TaskbarStats/releases";
+#endif
 
     readonly HttpClient _http = new();
     bool _busy;
@@ -33,7 +36,7 @@ public sealed class Updater
                 await Task.Delay(4000);
                 Say("MAJ");
             }
-            else Say("Réessayer"); // the installer has ended and this copy still runs
+            else Say("Réessayer"); // it is installed and this copy still runs
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or Win32Exception or UnauthorizedAccessException)
         {
@@ -64,8 +67,7 @@ public sealed class Updater
         await Download(response, file);
 
         Say("Installation…");
-        using var setup = Process.Start(new ProcessStartInfo(file, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { WorkingDirectory = Folder })!;
-        await setup.WaitForExitAsync();
+        await Install(file);
         return null;
     }
 

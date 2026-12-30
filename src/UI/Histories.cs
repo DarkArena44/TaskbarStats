@@ -16,3 +16,15 @@ public sealed class Histories
         GpuMemory.Push(s.Gpu.MemoryPercent);
     }
 }
+
+/// <summary>Rolling history of one value.</summary>
+public sealed class History : List<double>
+{
+    public const int Length = 180;
+
+    public void Push(double v)
+    {
+        if (Count == Length) RemoveAt(0);
+        Add(v);
+    }
+}

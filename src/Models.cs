@@ -14,6 +14,7 @@ public sealed record CpuStats
     public TimeSpan Uptime { get; init; }
     /// <summary>One entry per logical processor, efficiency cores first.</summary>
     public CoreLoad[] Cores { get; init; } = [];
+    /// <summary>0 when unknown.</summary>
     public double FrequencyMHz { get; init; }
     /// <summary>Null on CPUs with a single kind of core.</summary>
     public CoreGroup? Efficiency { get; init; }
@@ -100,7 +101,7 @@ public sealed record GpuStats
 {
     public string? Name { get; init; }
     public double Load { get; init; }
-    public double VideoDecodeLoad { get; init; }
+    public double? VideoDecodeLoad { get; init; }
     /// <summary>Bytes of GPU memory in use (dedicated + shared).</summary>
     public double MemoryUsed { get; init; }
     public double MemoryPercent { get; init; }

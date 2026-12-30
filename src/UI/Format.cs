@@ -5,7 +5,7 @@ namespace TaskbarStats.UI;
 /// <summary>Number formats, in French.</summary>
 public static class Format
 {
-    static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+    static readonly NumberFormatInfo Fr = new() { NumberDecimalSeparator = "," };
 
     public static string Percent(double v) => Math.Round(v).ToString("0", Fr) + "%";
 

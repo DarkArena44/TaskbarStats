@@ -1,20 +1,20 @@
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using TaskbarStats.Metrics;
 using TaskbarStats.UI;
 
 namespace TaskbarStats;
 
 /// <summary>Two checks run by the build: real collectors, and pictures of the panels with sample data.</summary>
-static class Checks
+static partial class Checks
 {
+    static partial void Prepare(Sampler sampler);
+
     public static int TestCollectors(string file)
     {
         using var sampler = new Sampler();
+        Prepare(sampler);
         Snapshot s = sampler.Sample();
         double slowest = 0, written = 0;
         string scratch = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskbarStats.test");
@@ -35,7 +35,7 @@ static class Checks
         void Check(bool ok, string what) { if (!ok) failures.Add(what); }
         Check(s.Cpu.Total is >= 0 and <= 100 && Math.Abs(s.Cpu.Total - s.Cpu.System - s.Cpu.User) < 1, "cpu total = system + user");
         Check(s.Cpu.Cores.Length == Math.Min(64, Environment.ProcessorCount), "one load per core");
-        Check(s.Cpu.FrequencyMHz is > 200 and < 10000, "cpu frequency");
+        Check(s.Cpu.FrequencyMHz is > 200 and < 10000 || OperatingSystem.IsMacOS(), "cpu frequency");
         Check(s.Cpu.Top.Length > 0 && s.Cpu.Top.All(p => p.Name.Length > 0), "cpu processes");
         Check(Math.Abs(s.Ram.App + s.Ram.Wired + s.Ram.Compressed - s.Ram.Used) < 1e6, "ram parts add up");
         Check(s.Ram.UsedPercent is > 1 and < 100 && s.Ram.Top.Length == 8, "ram");
@@ -60,7 +60,7 @@ static class Checks
         Directory.CreateDirectory(folder);
         var bar = new BarView { Large = true };
         bar.Update(Sample, lightTaskbar: false);
-        Save(bar, folder, "Bar", Brushes.Black);
+        Save(bar, folder, "Bar", Px.Brush("#000000"));
 
         var history = SampleHistory();
         var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ");
@@ -74,30 +74,10 @@ static class Checks
     }
 
     /// <summary>Two pictures: as on a screen at 200 %, and as on a screen at 100 %.</summary>
-    static void Save(FrameworkElement view, string folder, string name, Brush? background)
+    static void Save(View view, string folder, string name, Brush? background)
     {
         Save(view, Path.Combine(folder, name + ".png"), 2, background);
         Save(view, Path.Combine(folder, name + "-100.png"), 1, background);
-    }
-
-    static void Save(FrameworkElement view, string file, double scale, Brush? background)
-    {
-        VisualTreeHelper.SetRootDpi(view, new DpiScale(scale, scale));
-        view.InvalidateVisual();
-        view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        view.Arrange(new Rect(view.DesiredSize));
-        view.UpdateLayout();
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth * scale), (int)Math.Ceiling(view.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        if (background is not null)
-        {
-            var back = new DrawingVisual();
-            using (var dc = back.RenderOpen()) dc.DrawRectangle(background, null, new Rect(view.RenderSize));
-            bitmap.Render(back);
-        }
-        bitmap.Render(view);
-        using var stream = File.Create(file);
-        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
-        png.Save(stream);
     }
 
     const double Mo = 1024 * 1024, Go = 1024 * Mo;

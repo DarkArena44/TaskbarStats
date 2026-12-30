@@ -37,11 +37,18 @@ public sealed partial class PanelView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e) => ScrollBy(-e.Delta.Y * 96);
 
     protected override void OnPointerMoved(PointerEventArgs e) =>
-        Cursor = Hit(e.GetPosition(this)) is null ? null : Hand;
+        Cursor = Hover(e.GetPosition(this)) ? Hand : null;
+
+    protected override void OnPointerExited(PointerEventArgs e) => Hover(null);
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) Press(e.GetPosition(this));
+    }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton == MouseButton.Left) Hit(e.GetPosition(this))?.Invoke();
+        if (e.InitialPressMouseButton == MouseButton.Left) Release(e.GetPosition(this));
     }
 
     public override void Render(DrawingContext dc)

@@ -34,6 +34,13 @@ case "click", "rightclick":
     send(.mouseMoved, p, .left)
     send(right ? .rightMouseDown : .leftMouseDown, p, right ? .right : .left)
     send(right ? .rightMouseUp : .leftMouseUp, p, right ? .right : .left)
+case "move":
+    send(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])!), .left)
+case "down": // the arrow, enough times for the end of a panel
+    for i in 0..<30 {
+        CGEvent(keyboardEventSource: nil, virtualKey: 125, keyDown: i % 2 == 0)!.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
 case "escape", "fullscreen": // the second is control + command + F
     for down in [true, false] {
         let e = CGEvent(keyboardEventSource: nil, virtualKey: args[1] == "escape" ? 53 : 3, keyDown: down)!

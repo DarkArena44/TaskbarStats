@@ -161,7 +161,9 @@ public sealed class App : Application
             RefreshIp: _sampler.RefreshPublicIp,
             Elevate: () => { },
             Update: _updater.Run,
-            UpdateLabel: () => _updater.Label));
+            UpdateLabel: () => _updater.Label,
+            CanEnd: Tasks.CanEnd,
+            End: Tasks.End));
         view.Update(_last);
         var popup = Open(bar, view, itemCentre);
         (_panel, _kind) = (view, kind);

@@ -74,6 +74,20 @@ public static partial class Icons
     public static void Refresh(Px p, double cx, double cy) =>
         p.Path(Head, "M10.5,2 A10.5,10.5 0 1 1 3,-8 M-2,-14 L4.5,-8.5 L-1.5,-3.5", cx, cy + 1);
 
+    static readonly Pen LightCross = Px.Pen(Look.White, 3), QuietCross = Px.Pen(Look.Icon, 2.5);
+
+    public static void Cross(Px p, double cx, double cy, bool light)
+    {
+        p.Line(light ? LightCross : QuietCross, cx - 6, cy - 6, cx + 6, cy + 6);
+        p.Line(light ? LightCross : QuietCross, cx - 6, cy + 6, cx + 6, cy - 6);
+    }
+
+    public static void Lock(Px p, double cx, double cy)
+    {
+        p.Path(Thin, "M-5,0 V-4 A5,5 0 0 1 5,-4 V0", cx, cy);
+        p.Box(cx - 8, cy - 1, 16, 11, 2, Look.Sub);
+    }
+
     static readonly ConcurrentDictionary<string, ImageSource?> Cache = new(StringComparer.OrdinalIgnoreCase);
     static readonly BlockingCollection<string> Queue = [];
 

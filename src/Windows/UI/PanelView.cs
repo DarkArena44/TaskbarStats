@@ -14,9 +14,13 @@ public sealed partial class PanelView : FrameworkElement
     protected override void OnMouseWheel(MouseWheelEventArgs e) => ScrollBy(-e.Delta * 0.8);
 
     protected override void OnMouseMove(MouseEventArgs e) =>
-        Cursor = Hit(e.GetPosition(this)) is null ? null : Cursors.Hand;
+        Cursor = Hover(e.GetPosition(this)) ? Cursors.Hand : null;
 
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => Hit(e.GetPosition(this))?.Invoke();
+    protected override void OnMouseLeave(MouseEventArgs e) => Hover(null);
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) => Press(e.GetPosition(this));
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => Release(e.GetPosition(this));
 
     protected override void OnRender(DrawingContext dc)
     {

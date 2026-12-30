@@ -77,7 +77,9 @@ static class Samples
             Top = [P("WindowServer", 16.8), P("Safari", 8.9), P("Photos", 1.2), P("Music", 0.3), P("Finder", 0.2), P("Mail", 0.1), P("Notes", 0), P("Calendar", 0)],
         });
 
-    static ProcessStat P(string name, double value, double value2 = 0) => new(0, name, Program(name), value, value2);
+    static ProcessStat P(string name, double value, double value2 = 0) => new(++_pid, name, Program(name), value, value2);
+
+    static int _pid;
 
     /// <summary>Where this program is on the computer that takes the pictures, for its icon.</summary>
     static string? Program(string name)

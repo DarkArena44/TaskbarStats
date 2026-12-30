@@ -49,7 +49,7 @@ internal sealed partial class ProcessTable
             .Where(x => !skipIdle || x.Value + x.Value2 > 0)
             .OrderByDescending(x => x.Value + x.Value2)
             .Take(count)
-            .Select(x => new ProcessStat(x.Process.Pid, x.Process.Name, PathOf(x.Process), x.Value, x.Value2))
+            .Select(x => new ProcessStat(x.Process.Pid, x.Process.Name, PathOf(x.Process), x.Value, x.Value2) { Created = x.Process.Created })
             .ToArray();
 
     private string? PathOf(Proc process)

@@ -49,6 +49,8 @@ static partial class Checks
         Check(s.Net.Online && s.Net.LatencyMs > 0 && s.Net.Connectivity.Length > 1, "latency");
         Check(s.Cpu.Name is not null && s.Ram.Name is not null && (s.Disk.Name is not null || s.Cpu.Name.Contains("Virtual")) && s.Net.Name is not null, "hardware names");
         Check(!s.Net.ProcessRatesAvailable || traffic, "network of this process");
+        Check(!Tasks.CanEnd(new ProcessStat(OperatingSystem.IsMacOS() ? 1 : 4, "system", null, 0)), "the system cannot be ended");
+        Check(!Tasks.CanEnd(new ProcessStat(Environment.ProcessId, "reused", null, 0) { Created = 1 }), "nor a program that took the identifier of another");
         // One slow sample can come from a busy machine, two come from the app.
         times.Sort();
         double slowest = times[^1];
@@ -71,12 +73,14 @@ static partial class Checks
         var history = Samples.History();
         Icons.Prepare([.. Samples.Data.Cpu.Top, .. Samples.Data.Ram.Top, .. Samples.Data.Disk.Top, .. Samples.Data.Net.Top, .. Samples.Data.Gpu.Top]);
         Thread.Sleep(3000); // they are read in the background
-        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ");
+        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ", p => p.Name is not ("dwm" or "WindowServer"), _ => false);
         foreach (var kind in Enum.GetValues<PanelKind>())
         {
             var view = new PanelView(kind, history, none);
             view.Update(Samples.Data);
             Save(view, folder, kind.ToString(), null);
+            view.PointAt(row: 1);
+            Save(view, folder, kind + "-hover", null);
         }
         return 0;
     }

@@ -3,7 +3,8 @@ namespace TaskbarStats.UI;
 public enum PanelKind { Cpu, Ram, Disk, Net, Gpu }
 
 public sealed record PanelActions(Action StorageSettings, Action NetworkSettings,
-    Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate, Action Update, Func<string> UpdateLabel);
+    Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate, Action Update, Func<string> UpdateLabel,
+    Func<ProcessStat, bool> CanEnd, Func<ProcessStat, bool> End);
 
 /// <summary>One popup. Coordinates are pixels of the 2x screenshots, relative to the panel's top-left corner.</summary>
 public sealed partial class PanelView(PanelKind kind, Histories history, PanelActions actions)
@@ -11,7 +12,17 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     public const double PanelWidth = 592;
     const double Left = 16, Right = 576, ValueRight = 572, HeaderHeight = 72, BottomMargin = 16;
 
+    const double RowHeight = 44, CrossLeft = 536;
+
     readonly List<(Rect Area, Action Run)> _targets = [];
+    readonly Dictionary<(int, long), long> _ended = [];
+    readonly HashSet<(int, long)> _refused = [];
+    ProcessStat[] _top = [];
+    double _firstRow;
+    int _rows;
+    Point? _mouse;
+    (int Row, bool Cross) _hover = (-1, false);
+    (int, long)? _aimed;
     Rect _update;
     Snapshot? _data;
     double _scroll;
@@ -22,6 +33,10 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     public void Update(Snapshot data)
     {
         _data = data;
+        _top = Steady(kind switch
+        {
+            PanelKind.Cpu => data.Cpu.Top, PanelKind.Ram => data.Ram.Top, PanelKind.Disk => data.Disk.Top, PanelKind.Net => data.Net.Top, _ => data.Gpu.Top,
+        });
         ContentHeight = Draw(new Px(null, 1), data);
         _targets.Clear();
         Say(Describe(data));
@@ -48,12 +63,87 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         return null;
     }
 
+    // ---- ending a program from its line ----
+
+    /// <summary>
+    /// Without the programs that were just ended. While the mouse is on the list every line keeps its place, even that of an
+    /// ended program: another one must not come under the cross just before a click, or a second click.
+    /// </summary>
+    ProcessStat[] Steady(ProcessStat[] top)
+    {
+        long now = Environment.TickCount64;
+        // One that is still there after a few seconds comes back.
+        foreach (var id in _ended.Where(e => e.Value < now && (top.Any(p => p.Id == e.Key) || _top.All(p => p.Id != e.Key))).Select(e => e.Key).ToList())
+            _ended.Remove(id);
+        top = [.. top.Where(p => !_ended.ContainsKey(p.Id))];
+        if (At(_mouse).Row < 0) return top;
+        var fresh = top.ToDictionary(p => p.Id);
+        var kept = _top.Select(p => fresh.GetValueOrDefault(p.Id, p)).ToList();
+        var ids = kept.Select(p => p.Id).ToHashSet();
+        return [.. kept.Concat(top.Where(p => !ids.Contains(p.Id))).Take(_rows)];
+    }
+
+    (int Row, bool Cross) At(Point? mouse)
+    {
+        if (mouse is not { } p || p.Y * 2 < HeaderHeight || p.Y >= ViewHeight || p.X * 2 < Left || p.X * 2 > Right) return (-1, false);
+        double row = Math.Floor((p.Y * 2 + _scroll - _firstRow) / RowHeight + 0.5);
+        return row >= 0 && row < Math.Min(_rows, _top.Length) ? ((int)row, p.X * 2 >= CrossLeft) : (-1, false);
+    }
+
+    bool Locked(ProcessStat program) => _refused.Contains(program.Id) || !actions.CanEnd(program);
+
+    /// <summary>The program whose cross is there.</summary>
+    ProcessStat? Aim(Point p) => At(p) is (>= 0 and var row, true) && !_ended.ContainsKey(_top[row].Id) && !Locked(_top[row]) ? _top[row] : null;
+
+    /// <summary>Null when the mouse leaves. Returns whether a click would do something.</summary>
+    bool Hover(Point? mouse)
+    {
+        _mouse = mouse;
+        if (At(mouse) != _hover) InvalidateVisual();
+        return mouse is { } p && (Aim(p) is not null || Hit(p) is not null);
+    }
+
+    /// <summary>For the pictures.</summary>
+    internal void PointAt(int row) => _mouse = new Point(CrossLeft / 2 + 10, (_firstRow + row * RowHeight - _scroll) / 2);
+
+    void Press(Point p) => _aimed = Aim(p)?.Id;
+
+    void Release(Point p)
+    {
+        var aimed = _aimed;
+        _aimed = null;
+        if (Aim(p) is not { } program)
+        {
+            Hit(p)?.Invoke();
+            return;
+        }
+        if (program.Id != aimed) return;
+        if (actions.End(program)) _ended[program.Id] = Environment.TickCount64 + 5000;
+        else _refused.Add(program.Id);
+        InvalidateVisual();
+    }
+
+    /// <summary>Marks the line under the mouse, and returns the room that its cross takes from the values.</summary>
+    double Mark(Px p, int row, double y)
+    {
+        if (row != _hover.Row || _ended.ContainsKey(_top[row].Id)) return 0;
+        p.Box(12, y - 21, 568, 42, 8, Look.CoreTrack);
+        if (Locked(_top[row])) Icons.Lock(p, 558, y);
+        else
+        {
+            if (_hover.Cross) p.Box(542, y - 16, 32, 32, 8, Look.Red);
+            Icons.Cross(p, 558, y, _hover.Cross);
+        }
+        return 40;
+    }
+
     void Draw(Px p, double dpi)
     {
         if (_data is null) return;
         double h = ViewHeight * 2;
         _scroll = Math.Clamp(_scroll, 0, MaxScroll);
         _targets.Clear();
+        _hover = At(_mouse);
         p.Zoom(0.5);
         p.Frame(Px.Pen(Look.Border, 2), 1, 1, PanelWidth - 2, h - 2, 16, Look.Background);
         Header(p);
@@ -152,36 +242,48 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
     }
 
     /// <summary>One-value process table; returns the height of the panel.</summary>
-    static double Processes(Px p, double header, ProcessStat[] top, int rows, Func<double, string> format, double clip = 440)
+    double Processes(Px p, double header, int rows, Func<double, string> format, double clip = 440)
     {
         p.Text("Processus", 64, header + 1, Look.Caption, Look.Sub);
         p.Text("Utilisation", ValueRight, header + 1, Look.Caption, Look.Sub, Align.Right);
-        double y = header + 45.5;
-        for (int i = 0; i < rows; i++, y += 44)
+        double y = _firstRow = header + 45.5;
+        _rows = rows;
+        for (int i = 0; i < rows; i++, y += RowHeight)
         {
-            if (i >= top.Length) { EmptyRow(p, y, ValueRight); continue; }
-            Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Look.Text, Look.Label, maxWidth: clip - 64);
-            p.Text(format(top[i].Value), ValueRight, y, Look.Text, Look.White, Align.Right);
+            if (i >= _top.Length) { EmptyRow(p, y, ValueRight); continue; }
+            if (_ended.ContainsKey(_top[i].Id)) { EndedRow(p, y, _top[i].Name, ValueRight); continue; }
+            double cross = Mark(p, i, y);
+            Icons.Program(p, _top[i].Path, 22, y + 1);
+            p.Text(_top[i].Name, 64, y, Look.Text, Look.Label, maxWidth: Math.Min(clip, 440 - cross) - 64);
+            p.Text(format(_top[i].Value), ValueRight - cross, y, Look.Text, Look.White, Align.Right);
         }
-        return y - 44 + 38;
+        return y - RowHeight + 38;
     }
 
-    static double TransferProcesses(Px p, double header, ProcessStat[] top, int rows)
+    double TransferProcesses(Px p, double header, int rows)
     {
         p.Text("Processus", 64, header + 1, Look.Caption, Look.Sub);
         p.Box(416, header - 10.5, 24, 24, 6, Look.Blue);
         p.Box(552, header - 10.5, 24, 24, 6, Look.Red);
-        double y = header + 45.5;
-        for (int i = 0; i < rows; i++, y += 44)
+        double y = _firstRow = header + 45.5;
+        _rows = rows;
+        for (int i = 0; i < rows; i++, y += RowHeight)
         {
-            if (i >= top.Length) { EmptyRow(p, y, 435, ValueRight - 1); continue; }
-            Icons.Program(p, top[i].Path, 22, y + 1);
-            p.Text(top[i].Name, 64, y, Look.Text, Look.Label, maxWidth: 310 - 64);
-            p.Text(Format.Rate(top[i].Value), 435, y, Look.Text, Look.White, Align.Right);
-            p.Text(Format.Rate(top[i].Value2), ValueRight - 1, y, Look.Text, Look.White, Align.Right);
+            if (i >= _top.Length) { EmptyRow(p, y, 435, ValueRight - 1); continue; }
+            if (_ended.ContainsKey(_top[i].Id)) { EndedRow(p, y, _top[i].Name, 435, ValueRight - 1); continue; }
+            double cross = Mark(p, i, y);
+            Icons.Program(p, _top[i].Path, 22, y + 1);
+            p.Text(_top[i].Name, 64, y, Look.Text, Look.Label, maxWidth: 310 - cross - 64);
+            p.Text(Format.Rate(_top[i].Value), 435 - cross, y, Look.Text, Look.White, Align.Right);
+            p.Text(Format.Rate(_top[i].Value2), ValueRight - 1 - cross, y, Look.Text, Look.White, Align.Right);
         }
-        return y - 44 + 38;
+        return y - RowHeight + 38;
+    }
+
+    static void EndedRow(Px p, double y, string name, params ReadOnlySpan<double> columns)
+    {
+        p.Text(name, 64, y, Look.Text, Look.Gray, maxWidth: 246);
+        foreach (double x in columns) p.Text("–", x, y, Look.Text, Look.Gray, Align.Right);
     }
 
     static void EmptyRow(Px p, double y, params ReadOnlySpan<double> columns)
@@ -227,7 +329,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         LoadColumn(p, 296, y, "5 minutes", c.Load5);
         LoadColumn(p, 484, y, "15 minutes", c.Load15);
         Section(p, y + 144, "Processus principaux");
-        return Processes(p, y + 194.5, c.Top, 8, Format.Percent1);
+        return Processes(p, y + 194.5, 8, Format.Percent1);
     }
 
     static string Mhz(double v) => v > 0 ? $"{v:0} MHz" : "–";
@@ -291,7 +393,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
             MemoryPressure.Critical => "Critique", MemoryPressure.Warning => "Avertissement", _ => "Normale",
         });
         Section(p, 965, "Processus principaux");
-        return Processes(p, 1015.5, r.Top, 8, Format.ProcessMemory, clip: 256);
+        return Processes(p, 1015.5, 8, Format.ProcessMemory, clip: 256);
     }
 
     double Disk(Px p, DiskStats d)
@@ -318,7 +420,7 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         Row(p, 749, null, "Température", d.TemperatureC is { } t ? $"{t:0}°C" : "–");
         Row(p, 793, null, "Santé", d.HealthPercent is { } hp ? Format.Percent(hp) : "–");
         Section(p, 845, "Processus principaux");
-        return TransferProcesses(p, 895.5, d.Top, 5);
+        return TransferProcesses(p, 895.5, 5);
     }
 
     double Net(Px p, NetStats n)
@@ -370,7 +472,8 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         double y = PublicIp(p, 1209, n.PublicIp ?? "–", n.CountryCode);
 
         Section(p, y + 51, "Processus principaux");
-        if (n.ProcessRatesAvailable) return TransferProcesses(p, y + 101.5, n.Top, 8);
+        if (n.ProcessRatesAvailable) return TransferProcesses(p, y + 101.5, 8);
+        _rows = 0;
         Button(p, new Rect(Left, y + 82, Right - Left, 40), "Afficher le détail (administrateur)", actions.Elevate);
         return y + 122 + 28;
     }
@@ -443,6 +546,6 @@ public sealed partial class PanelView(PanelKind kind, Histories history, PanelAc
         Section(p, 617, "Historique d’utilisation de la mémoire");
         Area(p, history.GpuMemory, 652, 742);
         Section(p, 771, "Processus principaux");
-        return Processes(p, 822.5, g.Top, 8, Format.Percent1);
+        return Processes(p, 822.5, 8, Format.Percent1);
     }
 }

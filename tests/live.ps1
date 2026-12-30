@@ -44,6 +44,39 @@ Start-Sleep 1
 Start-Sleep 1
 if ([Win]::Visible($app.Id).Count -ne 1) { throw 'A click outside did not close the panel' }
 
+# The cross on the line of a program ends it. This one uses two processors, so it is on the first line.
+$code = 'using System.Threading; class Busy { static void Main() { new Thread(Work).Start(); Work(); } static void Work() { while (true) { } } }'
+powershell -NoProfile -Command "Add-Type -OutputAssembly '$PWD\shots\busy.exe' -OutputType ConsoleApplication -TypeDefinition '$code'"
+$busy = Start-Process shots\busy.exe -PassThru -WindowStyle Hidden
+Start-Sleep 5
+[Win]::SetCursorPos($bar.L + [int]($width * 0.11), [int](($bar.T + $bar.B) / 2)) | Out-Null
+[Win]::Click()
+Start-Sleep 2
+$panel = [Win]::Visible($app.Id) | Where-Object { $_.B - $_.T -gt 200 }
+if (-not $panel) { throw 'The panel did not open again' }
+[Win]::SetCursorPos($panel.L + 150, $panel.B - 173) | Out-Null
+Start-Sleep 2
+Shot 'line'
+if ($busy.HasExited) { throw 'The mouse alone ended a program' }
+[Win]::Click()
+Start-Sleep 1
+if ($busy.HasExited) { throw 'A click beside the cross ended a program' }
+[Win]::SetCursorPos($panel.L + 279, $panel.B - 173) | Out-Null
+Start-Sleep 2
+Shot 'cross'
+[Win]::Click()
+Start-Sleep -Milliseconds 300
+[Win]::Click() # must not end the program of the next line
+if (-not $busy.WaitForExit(3000)) { $busy.Kill(); throw 'The cross did not end the program' }
+Start-Sleep 1
+Shot 'ended'
+if ([Win]::Visible($app.Id).Count -ne 2) { throw 'The panel closed with the program' }
+Remove-Item shots\busy.exe
+[Win]::SetCursorPos(700, 300) | Out-Null
+[Win]::Click()
+Start-Sleep 1
+Write-Host 'ok: the cross ends a program'
+
 # Explorer restarts: the strip must come back by itself.
 Stop-Process -Name explorer -Force
 Start-Sleep 12

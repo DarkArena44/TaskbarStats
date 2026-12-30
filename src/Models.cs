@@ -1,7 +1,12 @@
 namespace TaskbarStats;
 
 /// <summary>One line of a "Processus principaux" list. Value2 is only used by lists with two columns.</summary>
-public sealed record ProcessStat(int Pid, string Name, string? Path, double Value, double Value2 = 0);
+public sealed record ProcessStat(int Pid, string Name, string? Path, double Value, double Value2 = 0)
+{
+    /// <summary>When it started, in a unit of the system: identifiers are used again after a while. 0 when unknown.</summary>
+    public long Created { get; init; }
+    public (int, long) Id => (Pid, Created);
+}
 
 /// <summary>Percentages are 0-100. Null means "this PC does not expose the value".</summary>
 public sealed record CpuStats

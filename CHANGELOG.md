@@ -1,5 +1,10 @@
 # Versions
 
+## 1.7.0
+
+- **Fin de tâche :** passe la souris sur une app dans la liste d'un panneau, puis clique sur la croix pour la fermer.
+- Un cadenas remplace la croix quand l'app est protégée par le système.
+
 ## 1.6.4
 
 - TaskbarStats est disponible pour Windows et Mac. La version Linux s'arrête à la 1.6.3.

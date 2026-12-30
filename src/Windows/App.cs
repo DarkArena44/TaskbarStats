@@ -132,7 +132,9 @@ public sealed class App : Application
             RefreshIp: _sampler.RefreshPublicIp,
             Elevate: RestartAsAdministrator,
             Update: _updater.Run,
-            UpdateLabel: () => _updater.Label));
+            UpdateLabel: () => _updater.Label,
+            CanEnd: Tasks.CanEnd,
+            End: Tasks.End));
         view.Update(_last);
         var panel = _panel = new PanelWindow(kind, view);
         bool closing = false;

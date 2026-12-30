@@ -34,7 +34,7 @@ $policy = 'HKLM:\Software\Policies\Microsoft\Windows\Installer'
 if (-not (Test-Path $policy)) { New-Item $policy -Force | Out-Null }
 Set-ItemProperty $policy DisableMSI 0 -Type DWord
 New-Item old -ItemType Directory -Force | Out-Null
-Invoke-WebRequest https://github.com/DarkArena44/TaskbarStats/releases/download/v1.2.0/TaskbarStats.msi -OutFile old\TaskbarStats.msi
+Invoke-WebRequest https://github.com/DarkArena44/TaskbarStats/releases/download/v1.2.0/TaskbarStats.msi -OutFile old\TaskbarStats.msi -TimeoutSec 60
 AsUser "msiexec /i $PWD\old\TaskbarStats.msi /qb- /norestart"
 Wait 'version 1.2' { (Entry).Count -eq 1 -and (Running).Count -eq 1 }
 Start-Sleep 3
@@ -78,11 +78,12 @@ public static class Wizard {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int a, out RECT r, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr w, StringBuilder s, int n);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, StringBuilder s);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr w, uint m, IntPtr a, string s);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr a, StringBuilder s, uint flags, uint milliseconds, out IntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr a, string s, uint flags, uint milliseconds, out IntPtr result);
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, uint m, IntPtr a, IntPtr b);
     static string Class(IntPtr w) { var s = new StringBuilder(99); GetClassNameW(w, s, 99); return s.ToString(); }
-    static string Text(IntPtr w) { var s = new StringBuilder(999); SendMessageW(w, 0xD, (IntPtr)999, s); return s.ToString().Replace("&", ""); }
+    // With a limit: a window of another program that does not answer would stop the test for ever.
+    static string Text(IntPtr w) { var s = new StringBuilder(999); IntPtr r; SendMessageTimeoutW(w, 0xD, (IntPtr)999, s, 2, 1000, out r); return s.ToString().Replace("&", ""); }
     // The first window with this class or this title.
     public static IntPtr Window(string name) {
         IntPtr found = IntPtr.Zero;
@@ -97,7 +98,7 @@ public static class Wizard {
     public static string All(IntPtr window) { return string.Join(" | ", Controls(window).ConvertAll(w => Class(w) + ":" + Text(w))); }
     public static IntPtr Control(IntPtr window, string text) { return Controls(window).Find(w => Text(w) == text); }
     public static void Click(IntPtr button) { PostMessageW(button, 0xF5, IntPtr.Zero, IntPtr.Zero); }
-    public static void Type(IntPtr window, string text) { SendMessageW(Controls(window).Find(w => Class(w).Contains("Edit")), 0xC, IntPtr.Zero, text); }
+    public static void Type(IntPtr window, string text) { IntPtr r; SendMessageTimeoutW(Controls(window).Find(w => Class(w).Contains("Edit")), 0xC, IntPtr.Zero, text, 2, 5000, out r); }
     public static RECT Bounds(IntPtr w) { RECT r; DwmGetWindowAttribute(w, 9, out r, 16); return r; }
 }
 '@

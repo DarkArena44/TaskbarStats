@@ -49,6 +49,7 @@ jobs:
         run: ./tests/update.ps1
       - name: Install, update and remove it
         shell: pwsh
+        timeout-minutes: 5
         run: ./tests/installer.ps1
       - uses: actions/upload-artifact@v6
         if: always()

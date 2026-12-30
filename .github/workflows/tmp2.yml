@@ -9,7 +9,15 @@ jobs:
     strategy:
       matrix: { n: [1, 2, 3] }
     runs-on: ubuntu-24.04
+    env: { AVALONIA_TELEMETRY_OPTOUT: 1 }
     steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
       - run: |
-          uname -r; lsblk; ls /sys/block /sys/class/block; f() { grep . /sys/block/*/stat /sys/class/block/nvme*/stat /proc/diskstats | grep -v ' 0 0 0 0 0 0 0 0 0 0 0 0' || true; }
-          f; dd if=/dev/zero of=$HOME/x bs=1M count=50 oflag=dsync; sync; echo AFTER; f; cat /sys/block/nvme*/queue/iostats || true; findmnt /; ls -la /sys/class/nvme-subsystem/*/ || true
+          (sudo apt-get install -y -qq strace > /dev/null) &
+          dotnet publish src/Desktop/TaskbarStats.Desktop.csproj -c Release -r linux-x64 -o out --nologo -v q; wait
+          D=$(ls -d /sys/block/nvme0n1 /sys/block/sda 2>/dev/null | head -1)
+          (for i in $(seq 9); do echo "S $(cat $D/stat)"; sleep 1; done) &
+          strace -f -s 200 -e trace=openat,pread64,read,preadv,write -o t.txt out/TaskbarStats --selftest s.json || true
+          grep -A20 failures s.json | head -8; echo "== strace $D"; grep -A2 "block.*/stat" t.txt | head -40; grep -c 8388608 t.txt; grep 8388608 t.txt | cut -c1-200 | head; grep mountinfo t.txt | head -3

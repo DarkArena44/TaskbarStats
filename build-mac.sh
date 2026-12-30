@@ -25,5 +25,6 @@ codesign --force --sign - "$app"/Contents/MacOS/*.dylib
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 
-dmgbuild -s installer/mac/dmg.py -D app="$app" TaskbarStats "dist/$name.dmg"
+# macOS may still be looking at the new disk when it must be ejected.
+dmgbuild --detach-retries 30 -s installer/mac/dmg.py -D app="$app" TaskbarStats "dist/$name.dmg"
 ls -l "dist/$name.dmg"

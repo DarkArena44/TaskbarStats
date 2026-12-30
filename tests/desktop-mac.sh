@@ -18,7 +18,7 @@ install() {
     hdiutil detach -quiet "$RUNNER_TEMP/disk"
 }
 open_app() {
-    open /Applications/TaskbarStats.app
+    open --stderr "$PWD/shots/mac.log" /Applications/TaskbarStats.app
     for _ in $(seq 40); do sleep 0.5; [ "$(count)" = 1 ] && break; done
     sleep 3
 }

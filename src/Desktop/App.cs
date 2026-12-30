@@ -61,6 +61,8 @@ public sealed class App : Application
         .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Software] })
         .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true });
 
+    public override void Initialize() => Name = "TaskbarStats";
+
     public override void OnFrameworkInitializationCompleted()
     {
         // A strip that runs all day must survive one bad redraw: the next one is a second away.

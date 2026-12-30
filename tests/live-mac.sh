@@ -4,7 +4,8 @@
 install "$1"
 # Not the desktop: there, a click makes macOS put the windows aside.
 open -a TextEdit README.md
-for _ in $(seq 20); do sleep 0.5; read -r ox oy ow oh <<< "$("$tool" windows TextEdit | head -1)" && break; done
+for _ in $(seq 20); do sleep 0.5; read -r ox oy ow oh <<< "$("$tool" windows TextEdit | head -1)"; [ -n "$oh" ] && break; done
+[ -n "$oh" ] || fail 'TextEdit has no window'
 open_app
 read -r x y w h <<< "$(windows)"
 echo "Strip: $x,$y $w x $h on a screen of $screen, below $edge"

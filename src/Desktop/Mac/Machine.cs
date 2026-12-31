@@ -67,8 +67,6 @@ internal sealed unsafe class Machine
 
         if (details) _speed = _frequencies.Value?.Read();
         bool mixed = slow > 0 && slow < count;
-        double* load = stackalloc double[3];
-        Native.getloadavg(load, 3);
         return new CpuStats
         {
             Name = _cpuName,
@@ -80,9 +78,6 @@ internal sealed unsafe class Machine
             FrequencyMHz = _speed?.All ?? Native.SysctlNumber("hw.cpufrequency") / 1e6, // the second one only exists on Intel
             Efficiency = mixed ? new CoreGroup(efficient / slow, _speed?.Efficiency ?? 0) : null,
             Performance = mixed ? new CoreGroup(performant / (count - slow), _speed?.Performance ?? 0) : null,
-            Load1 = load[0],
-            Load5 = load[1],
-            Load15 = load[2],
         };
     }
 

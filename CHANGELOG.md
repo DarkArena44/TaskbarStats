@@ -1,5 +1,9 @@
 # Versions
 
+## 1.9.1
+
+- Le panneau Processeur n'affiche plus la charge moyenne.
+
 ## 1.9.0
 
 - **Encore plus légère :** tant que tu n'ouvres pas un panneau, l'app utilise moins de 0,5 % d'un seul cœur du processeur.

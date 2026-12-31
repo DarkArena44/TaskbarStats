@@ -16,7 +16,6 @@ internal static unsafe class Native
     [DllImport(System)] public static extern int host_statistics64(uint host, int flavor, byte* info, ref uint count);
     [DllImport(System)] public static extern int vm_deallocate(uint task, nint address, nint size);
     [DllImport(System)] public static extern int mach_timebase_info(uint* numerAndDenom);
-    [DllImport(System)] public static extern int getloadavg(double* values, int count);
     [DllImport(System)] private static extern int sysctlbyname(string name, byte* value, ref nint size, nint newValue, nint newSize);
     [DllImport(System)] public static extern int proc_listallpids(int* pids, int bytes);
     [DllImport(System)] public static extern int proc_pid_rusage(int pid, int flavor, byte* usage);

@@ -24,9 +24,6 @@ public sealed record CpuStats
     /// <summary>Null on CPUs with a single kind of core.</summary>
     public CoreGroup? Efficiency { get; init; }
     public CoreGroup? Performance { get; init; }
-    public double Load1 { get; init; }
-    public double Load5 { get; init; }
-    public double Load15 { get; init; }
     /// <summary>Value = % of ONE core (can exceed 100), highest first, at most 8.</summary>
     public ProcessStat[] Top { get; init; } = [];
 }

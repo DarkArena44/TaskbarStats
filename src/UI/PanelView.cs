@@ -328,21 +328,11 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         if (c.Performance is { } f2) Next(Look.Purple, "Cœurs performants", Mhz(f2.FrequencyMHz));
 
         y += 8;
-        Section(p, y, "Charge moyenne");
-        LoadColumn(p, 107, y, "1 minute", c.Load1);
-        LoadColumn(p, 296, y, "5 minutes", c.Load5);
-        LoadColumn(p, 484, y, "15 minutes", c.Load15);
-        Section(p, y + 144, "Processus principaux");
-        return Processes(p, y + 194.5, 8, Format.Percent1);
+        Section(p, y, "Processus principaux");
+        return Processes(p, y + 50.5, 8, Format.Percent1);
     }
 
     static string Mhz(double v) => v > 0 ? $"{v:0} MHz" : "–";
-
-    static void LoadColumn(Px p, double x, double y, string label, double value)
-    {
-        p.Text(label, x, y + 47.5, Look.Caption, Look.Sub, Align.Center);
-        p.Text(Format.Number(value), x, y + 83.5, Look.Title, Look.White, Align.Center);
-    }
 
     static void CoreBars(Px p, CoreLoad[] cores)
     {

@@ -14,25 +14,20 @@ internal sealed unsafe class CpuCollector
         public uint Interrupts;
     }
 
-    private readonly Pdh.Counter _performance, _frequency, _queue;
+    private readonly Pdh.Counter _performance, _frequency;
     private readonly string? _name = Hardware.Cpu();
-    private readonly Clock _clock = new();
     private readonly bool[] _isEfficiency = new bool[MaxCores];
     private readonly bool _hybrid;
     private readonly Times[] _previous = new Times[MaxCores];
     /// <summary>0 when unknown.</summary>
     private readonly double[] _mhz = new double[MaxCores];
     private int _previousCount;
-    private double _queueLength;
-    private double _load1, _load5, _load15;
-    private bool _loadStarted;
     private ProcessStat[] _top = [];
 
     public CpuCollector(Pdh pdh)
     {
         _performance = pdh.Add(@"\Processor Information(*)\% Processor Performance");
         _frequency = pdh.Add(@"\Processor Information(*)\Processor Frequency");
-        _queue = pdh.Add(@"\System\Processor Queue Length");
         _hybrid = ReadKinds();
     }
 
@@ -83,7 +78,6 @@ internal sealed unsafe class CpuCollector
         if (details)
         {
             ReadFrequencies();
-            _queueLength = _queue.First() ?? 0;
             _top = processes.Top(8, p => p.Cpu);
         }
 
@@ -131,23 +125,6 @@ internal sealed unsafe class CpuCollector
         double userPercent = span > 0 ? Math.Clamp(100 * allUser / span, 0, 100) : 0;
         double total = Math.Min(100, system + userPercent);
 
-        if (hasPrevious)
-        {
-            double sample = total / 100 * count + _queueLength;
-            double seconds = _clock.Lap();
-            if (!_loadStarted)
-            {
-                _load1 = _load5 = _load15 = sample;
-                _loadStarted = true;
-            }
-            else
-            {
-                _load1 = Average(_load1, sample, seconds, 60);
-                _load5 = Average(_load5, sample, seconds, 300);
-                _load15 = Average(_load15, sample, seconds, 900);
-            }
-        }
-
         int performances = count - efficiencies;
         return new CpuStats
         {
@@ -160,9 +137,6 @@ internal sealed unsafe class CpuCollector
             FrequencyMHz = known > 0 ? frequencies / known : 0,
             Efficiency = _hybrid && efficiencies > 0 ? new CoreGroup(efficiencyLoad / efficiencies, efficiencyMhz / efficiencies) : null,
             Performance = _hybrid && performances > 0 ? new CoreGroup(performanceLoad / performances, performanceMhz / performances) : null,
-            Load1 = _load1,
-            Load5 = _load5,
-            Load15 = _load15,
             Top = _top,
         };
     }
@@ -188,11 +162,5 @@ internal sealed unsafe class CpuCollector
             Efficiency = last.Efficiency is { } e ? e with { FrequencyMHz = efficiency / efficiencies } : null,
             Performance = last.Performance is { } p ? p with { FrequencyMHz = performance / (_previousCount - efficiencies) } : null,
         };
-    }
-
-    private static double Average(double previous, double sample, double seconds, double period)
-    {
-        double factor = Math.Exp(-seconds / period);
-        return previous * factor + sample * (1 - factor);
     }
 }

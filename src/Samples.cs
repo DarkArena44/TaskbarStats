@@ -18,7 +18,6 @@ static class Samples
         {
             Name = "AMD Ryzen 7 7800X3D", Total = 18, System = 5, User = 13, Uptime = new TimeSpan(2, 6, 14, 0), FrequencyMHz = 4823,
             Cores = [.. new double[] { 46, 22, 31, 12, 27, 9, 18, 6, 35, 14, 21, 8, 16, 5, 11, 7 }.Select(load => new CoreLoad(load, false))],
-            Load1 = 2.94, Load5 = 2.41, Load15 = 1.87,
             Top = [P("chrome", 41.2), P("dwm", 18.6), P("explorer", 9.4), P("firefox", 7.1), P("Taskmgr", 3.8), P("svchost", 2.2), P("notepad", 1.1), P("TaskbarStats", 0.6)],
         },
         new RamStats
@@ -50,7 +49,7 @@ static class Samples
         {
             Name = "Apple M1", Total = 21, System = 7, User = 14, Uptime = new TimeSpan(12, 4, 48, 0), FrequencyMHz = 1893,
             Cores = [new(48, true), new(41, true), new(33, true), new(26, true), new(31, false), new(17, false), new(9, false), new(4, false)],
-            Efficiency = new(37, 1742), Performance = new(15, 2044), Load1 = 2.38, Load5 = 2.11, Load15 = 1.94,
+            Efficiency = new(37, 1742), Performance = new(15, 2044),
             Top = [P("Safari", 38.4), P("WindowServer", 21.7), P("Music", 9.2), P("Finder", 4.6), P("Mail", 3.1), P("kernel_task", 2.4), P("Notes", 0.8), P("TaskbarStats", 0.7)],
         },
         new RamStats

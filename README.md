@@ -16,7 +16,7 @@ Dans la barre des tâches de Windows et dans la barre des menus du Mac.
 &nbsp;
 <a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg"><img src="docs/download-mac.svg" height="64" alt="Télécharger pour Mac (puce Apple)"></a>
 
-<sub>Gratuit, léger et open source · [Mac avec processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg) · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
+<sub>Gratuit, léger et open source · Windows 10 et 11, Mac M1 et plus récents · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
 
 <br>
 
@@ -85,10 +85,10 @@ Pour désinstaller : Paramètres > Applications.
 
 ### macOS
 
-1. Télécharge le fichier `.dmg` pour [puce Apple](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg) ou [processeur Intel](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS-Intel.dmg), et ouvre-le.
+1. Télécharge et ouvre [`TaskbarStats-macOS.dmg`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg).
 2. Glisse TaskbarStats dans Applications, puis ouvre l'app.
 
-Il faut macOS 14 ou une version plus récente.
+Il faut une puce Apple (M1 ou plus récente) et macOS 14 ou plus récent.
 
 > [!NOTE]
 > Le Mac bloque la première ouverture, car l'app n'est pas enregistrée chez Apple. Ferme le message, va dans Réglages Système > Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
@@ -134,7 +134,7 @@ Non. Elle contacte seulement Cloudflare, pour mesurer la latence et trouver ton 
 Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download), avec les outils C++ de Visual Studio sur Windows ou ceux de Xcode sur Mac.
 
 - **Windows :** installe [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 ou plus récent, puis lance `build.ps1`.
-- **macOS :** lance `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh` (ajoute `x64` pour un Mac Intel).
+- **macOS :** lance `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh`.
 
 Les fichiers sont créés dans le dossier `dist`.
 </details>

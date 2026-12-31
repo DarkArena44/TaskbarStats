@@ -31,6 +31,7 @@ public sealed class BarWindow : PlainWindow
         if (!_prepared) Cocoa.MakeStrip(Handle);
         if (!_prepared || screen.Menu > 0 != Screen.Menu > 0) Cocoa.Reveal(Handle, screen.Menu > 0);
         if (screen.Camera > 0 != Screen.Camera > 0) Redraw();
+        if (screen.Menu <= 0) _hidden = Environment.TickCount64;
         Screen = screen;
         if (screen.Menu > 0)
         {
@@ -44,6 +45,19 @@ public sealed class BarWindow : PlainWindow
         if (!_prepared) Show(false);
         _prepared = true;
     }
+
+    /// <summary>The menu bar was hidden a moment ago, so it comes and goes with the mouse.</summary>
+    internal bool Watches => Screen.Menu <= 0 || Environment.TickCount64 - _hidden < 60_000;
+
+    long _hidden = -60_000;
+
+    internal bool IsAtTop(Cocoa.Spot mouse)
+    {
+        var s = Screen.Screen;
+        return mouse.X >= s.X && mouse.X <= s.X + s.Width && mouse.Y > s.Top - 80 && mouse.Y < s.Top + 2;
+    }
+
+    internal bool IsNear(Cocoa.Spot mouse) => mouse.X > Left - 100 && mouse.X < Left + View.Width + 100 && mouse.Y > Screen.Screen.Top - 200 && mouse.Y < Screen.Screen.Top + 2;
 
     protected override void Place() => Move(Left, Screen.Screen.Top - Screen.Camera);
 

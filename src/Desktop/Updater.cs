@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using TaskbarStats.Mac;
 using TaskbarStats.UI;
 
@@ -6,7 +5,7 @@ namespace TaskbarStats;
 
 public sealed partial class Updater
 {
-    static readonly string Installer = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "TaskbarStats-macOS.dmg" : "TaskbarStats-macOS-Intel.dmg";
+    const string Installer = "TaskbarStats-macOS.dmg";
     static readonly string Folder = Path.Combine(App.DataFolder, "update");
 
     /// <summary>The new version is in place and starting: this one must end.</summary>

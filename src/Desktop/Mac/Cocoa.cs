@@ -18,6 +18,7 @@ internal static unsafe class Cocoa
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint o, nint selector, nint a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint o, nint selector, nint a, nint b);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint o, nint selector, nint a, nint b, nint c);
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint Send(nint o, nint selector, nint a, nint b, nint c, nint d);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern byte SendBool(nint o, nint selector, nint a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendSpot(nint o, nint selector, Spot a);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendNumber(nint o, nint selector, double a);
@@ -34,7 +35,6 @@ internal static unsafe class Cocoa
     [DllImport(CoreGraphics)] private static extern nint CGWindowListCreateDescriptionFromArray(nint windows);
     [DllImport(CoreGraphics)] private static extern byte CGRectMakeWithDictionaryRepresentation(nint dictionary, Area* area);
     [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern Area GetArea(nint o, nint selector);
-    [DllImport(ObjC, EntryPoint = "objc_msgSend_stret")] private static extern void GetArea(out Area area, nint o, nint selector);
 
     public static nint Class(string name) => objc_getClass(name);
     public static nint Call(nint o, string selector) => Send(o, sel_registerName(selector));
@@ -64,12 +64,7 @@ internal static unsafe class Cocoa
         fixed (byte* p = System.Text.Encoding.UTF8.GetBytes(text + "\0")) return Call(Class("NSString"), "stringWithUTF8String:", (nint)p);
     }
 
-    public static Area AreaOf(nint o, string selector)
-    {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return GetArea(o, sel_registerName(selector));
-        GetArea(out var area, o, sel_registerName(selector)); // Intel returns big structures through another function
-        return area;
-    }
+    public static Area AreaOf(nint o, string selector) => GetArea(o, sel_registerName(selector));
 
     public static string? Text(nint s) => s == 0 ? null : Marshal.PtrToStringUTF8(Call(s, "UTF8String"));
 
@@ -201,6 +196,25 @@ internal static unsafe class Cocoa
     }
 
     // ---- mouse ----
+
+    public static Spot Mouse() => SpotOf(Class("NSEvent"), "mouseLocation");
+
+    private static Action? _desktopChanged;
+
+    /// <summary>Calls back when another app or desktop comes to the front, and when the screens or the colours of the system change.</summary>
+    public static void WatchDesktop(Action changed)
+    {
+        _desktopChanged = changed;
+        nint watcher = Call(Call(Subclass("TaskbarStatsWatcher", "NSObject", ("changed:", (nint)(delegate* unmanaged<nint, nint, nint, void>)&DesktopChanged, "v@:@")), "alloc"), "init"), selector = sel_registerName("changed:");
+        nint desktop = Call(Call(Class("NSWorkspace"), "sharedWorkspace"), "notificationCenter");
+        foreach (string name in (ReadOnlySpan<string>)["NSWorkspaceActiveSpaceDidChangeNotification", "NSWorkspaceDidActivateApplicationNotification", "NSWorkspaceDidWakeNotification"])
+            Send(desktop, sel_registerName("addObserver:selector:name:object:"), watcher, selector, Native.Key(name), 0);
+        Send(Call(Class("NSNotificationCenter"), "defaultCenter"), sel_registerName("addObserver:selector:name:object:"), watcher, selector, Native.Key("NSApplicationDidChangeScreenParametersNotification"), 0);
+        Send(Call(Class("NSDistributedNotificationCenter"), "defaultCenter"), sel_registerName("addObserver:selector:name:object:"), watcher, selector, Native.Key("AppleInterfaceThemeChangedNotification"), 0);
+    }
+
+    [UnmanagedCallersOnly]
+    private static void DesktopChanged(nint o, nint selector, nint notification) => _desktopChanged?.Invoke();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Block { public nint Kind; public int Flags, Reserved; public delegate* unmanaged<nint, nint, void> Run; public ulong* Description; }

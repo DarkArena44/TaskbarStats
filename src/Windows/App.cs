@@ -16,7 +16,7 @@ static unsafe class App
     static BarWindow? _bar;
     static PanelWindow? _panel;
     static MenuWindow? _menu;
-    static Snapshot? _last;
+    static Snapshot? _last, _prepared;
     static nint _taskbar;
     static (PanelKind Kind, long Time) _justClosed;
 
@@ -54,6 +54,7 @@ static unsafe class App
         new Thread(SampleLoop, 256 << 10) { IsBackground = true }.Start();
         Updater.Changed += () => _panel?.View.InvalidateVisual();
         Updater.CleanUp();
+        Icons.Loaded += () => Ui.Post(() => _panel?.View.InvalidateVisual());
         Ui.Run();
         Ended.Set();
         Sampler.Dispose();
@@ -83,13 +84,20 @@ static unsafe class App
         _panel?.View.Update(data);
     }
 
+    /// <summary>Finding an icon costs more than all the rest: only when a panel is open, or may open soon.</summary>
     static void PrepareIcons(Snapshot data)
     {
-        if (data.Cpu.Top != _last?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
-        if (data.Ram.Top != _last?.Ram.Top) Icons.Prepare(data.Ram.Top);
-        if (data.Disk.Top != _last?.Disk.Top) Icons.Prepare(data.Disk.Top);
-        if (data.Net.Top != _last?.Net.Top) Icons.Prepare(data.Net.Top);
-        if (data.Gpu.Top != _last?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+        if (_panel is null && !Sampler.IsNear)
+        {
+            _prepared = null;
+            return;
+        }
+        if (data.Cpu.Top != _prepared?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
+        if (data.Ram.Top != _prepared?.Ram.Top) Icons.Prepare(data.Ram.Top);
+        if (data.Disk.Top != _prepared?.Disk.Top) Icons.Prepare(data.Disk.Top);
+        if (data.Net.Top != _prepared?.Net.Top) Icons.Prepare(data.Net.Top);
+        if (data.Gpu.Top != _prepared?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+        _prepared = data;
     }
 
     static void KeepBarInPlace()
@@ -107,6 +115,7 @@ static unsafe class App
             bar.MenuWanted += OpenMenu;
         }
         _bar.Follow();
+        Sampler.IsNear = _bar.IsNear;
     }
 
     static void ClosePanel()
@@ -128,6 +137,7 @@ static unsafe class App
         {
             // The programs were read up to five seconds ago.
             var now = Sampler.Refresh();
+            Sampler.IsNear = true;
             PrepareIcons(now);
             _last = now;
         }

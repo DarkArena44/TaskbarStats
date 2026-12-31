@@ -93,6 +93,9 @@ public static partial class Icons
     static bool _loading;
 
     /// <summary>Asks for the icons of these programs, so they are ready when a panel opens.</summary>
+    /// <summary>The icons that were asked for have come.</summary>
+    public static event Action? Loaded;
+
     public static void Prepare(IEnumerable<ProcessStat> programs)
     {
         lock (Wanted)
@@ -112,11 +115,12 @@ public static partial class Icons
                     if (!Wanted.TryDequeue(out path))
                     {
                         _loading = false;
-                        return;
+                        break;
                     }
                 try { Cache[path] = Load(path); }
                 catch (Exception e) { System.Diagnostics.Trace.WriteLine($"Icon: {e.Message}"); }
             }
+            Loaded?.Invoke();
         }, forShell: true);
     }
 

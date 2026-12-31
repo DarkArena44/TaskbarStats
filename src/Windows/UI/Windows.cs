@@ -74,6 +74,17 @@ public sealed class BarWindow : LayeredWindow
         });
     }
 
+    /// <summary>The mouse is on the strip, or close to it.</summary>
+    public unsafe bool IsNear
+    {
+        get
+        {
+            Spot mouse;
+            int margin = 4 * Height;
+            return Win32.GetCursorPos(&mouse) != 0 && mouse.X > _place.X - margin && mouse.X < _place.X + Width + margin && mouse.Y > _place.Y - margin && mouse.Y < _place.Y + Height + margin;
+        }
+    }
+
     /// <summary>Keeps the strip in the middle of the taskbar's height, also when the taskbar slides away.</summary>
     public void Follow()
     {

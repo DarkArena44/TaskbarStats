@@ -1,5 +1,10 @@
 # Versions
 
+## 1.9.0
+
+- **Encore plus légère :** tant que tu n'ouvres pas un panneau, l'app utilise moins de 0,5 % d'un seul cœur du processeur.
+- **macOS :** il faut maintenant un Mac avec une puce Apple (M1 ou plus récente). Les Mac avec un processeur Intel restent sur la version 1.8.0.
+
 ## 1.8.0
 
 - **Beaucoup plus légère :** l'app est réécrite de l'intérieur. Elle prend environ dix fois moins de mémoire et nettement moins de processeur, sur Windows comme sur Mac.

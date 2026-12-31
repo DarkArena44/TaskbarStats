@@ -152,27 +152,37 @@ internal sealed unsafe class Machine
     private (double Read, double Written) _bytes;
     private string? _drive;
     private readonly Slow<double[]> _smart = new(TimeSpan.FromMinutes(1), () => Probes.Ask("smart"), giveUp: true);
-    private readonly Slow<string> _freeSpace = new(TimeSpan.FromSeconds(10), () => Cocoa.FreeSpace().ToString("0", CultureInfo.InvariantCulture));
+    private readonly Kept _drivers = new("IOBlockStorageDriver");
+    private double _freeBefore;
+    private readonly Slow<string> _freeSpace = new(TimeSpan.FromMinutes(1), () => Cocoa.FreeSpace().ToString("0", CultureInfo.InvariantCulture));
 
-    public DiskStats Disk()
+    public DiskStats Disk(bool watched)
     {
         // The drive with the most traffic since the start is the one of the system.
         (double Read, double Written) now = default;
-        foreach (uint driver in Native.Services("IOBlockStorageDriver"))
+        foreach (uint driver in _drivers.Services)
         {
-            var bytes = Native.Property(driver, "Statistics", s => (Read: Native.Number(s, "Bytes (Read)") ?? 0, Written: Native.Number(s, "Bytes (Write)") ?? 0));
+            var bytes = Native.Property(driver, "Statistics", s =>
+            {
+                if (s == 0) _drivers.Forget();
+                return (Read: Native.Number(s, "Bytes (Read)") ?? 0, Written: Native.Number(s, "Bytes (Write)") ?? 0);
+            });
             if (bytes.Read + bytes.Written > now.Read + now.Written)
             {
                 now = bytes;
                 _drive ??= Hardware.Clean(Native.Property(driver, "Device Characteristics", d => d == 0 ? null : Native.Text(Native.CFDictionaryGetValue(d, Native.Key("Product Name"))), parents: true));
             }
-            Native.IOObjectRelease(driver);
         }
         double seconds = _diskClock.Lap();
         var before = _bytes;
         _bytes = now;
         var space = new DriveInfo("/");
-        double free = double.TryParse(_freeSpace.Value, CultureInfo.InvariantCulture, out double f) && f > 0 ? f : space.AvailableFreeSpace;
+        // Asking what can be made free is slow: sooner when something has changed.
+        double available = space.AvailableFreeSpace;
+        bool changed = Math.Abs(available - _freeBefore) > 50e6;
+        if (changed) _freeBefore = available;
+        if (changed || watched) _freeSpace.Hurry(10_000);
+        double free = double.TryParse(_freeSpace.Value, CultureInfo.InvariantCulture, out double f) && f > 0 ? f : available;
         var smart = _smart.Value;
         return new DiskStats
         {
@@ -191,6 +201,7 @@ internal sealed unsafe class Machine
     // ---- graphics ----
 
     private readonly Dictionary<ulong, string?> _cards = [];
+    private readonly Kept _accelerators = new("IOAccelerator");
     private readonly Clock _gpuClock = new();
     private Dictionary<int, double> _gpuTimes = [];
     private double _refreshRate;
@@ -201,10 +212,13 @@ internal sealed unsafe class Machine
         string? name = null;
         double use = 0, memory = 0;
         bool found = false;
-        foreach (uint card in Native.Services("IOAccelerator"))
+        foreach (uint card in _accelerators.Services)
         {
             (double Use, double Memory) now = Native.Property(card, "PerformanceStatistics", s =>
-                (Native.Number(s, "Device Utilization %") ?? Native.Number(s, "GPU Activity(%)") ?? 0, Native.Number(s, "In use system memory") ?? Native.Number(s, "vramUsedBytes") ?? 0));
+            {
+                if (s == 0) _accelerators.Forget();
+                return (Native.Number(s, "Device Utilization %") ?? Native.Number(s, "GPU Activity(%)") ?? 0, Native.Number(s, "In use system memory") ?? Native.Number(s, "vramUsedBytes") ?? 0);
+            });
             // A Mac with two cards shows the one that works.
             if (!found || name is null || now.Use > use)
             {
@@ -212,7 +226,6 @@ internal sealed unsafe class Machine
                 name = NameOf(card);
                 found = true;
             }
-            Native.IOObjectRelease(card);
         }
         if (_refreshRateRead == 0 || Stopwatch.GetElapsedTime(_refreshRateRead).TotalSeconds > 4.5)
         {
@@ -275,12 +288,39 @@ internal sealed unsafe class Machine
     }
 }
 
+/// <summary>Services of the hardware registry, looked up again now and then, or once one is gone.</summary>
+internal sealed class Kept(string name)
+{
+    private List<uint> _services = [];
+    private long _next;
+
+    public List<uint> Services
+    {
+        get
+        {
+            if (Environment.TickCount64 < _next) return _services;
+            foreach (uint service in _services) Native.IOObjectRelease(service);
+            _services = Native.Services(name);
+            _next = Environment.TickCount64 + 30_000;
+            return _services;
+        }
+    }
+
+    public void Forget() => _next = 0;
+}
+
 /// <summary>A value that is slow to read, refreshed in the background. "giveUp": when there is none, do not look again.</summary>
 internal sealed class Slow<T>(TimeSpan period, Func<T?> read, bool giveUp = false) where T : class
 {
-    private long _next;
+    private long _next, _read;
     private int _busy;
     private volatile T? _value;
+
+    /// <summary>The next reading comes this long after the last one, in milliseconds.</summary>
+    public void Hurry(long wait)
+    {
+        if (_busy == 0) _next = Math.Min(_next, _read + wait);
+    }
 
     public T? Value
     {
@@ -291,6 +331,7 @@ internal sealed class Slow<T>(TimeSpan period, Func<T?> read, bool giveUp = fals
                 {
                     try { _value = read(); }
                     catch (Exception e) { Trace.WriteLine(e); }
+                    _read = Environment.TickCount64;
                     _next = giveUp && _value is null ? long.MaxValue : Environment.TickCount64 + (long)period.TotalMilliseconds;
                     _busy = 0;
                 });

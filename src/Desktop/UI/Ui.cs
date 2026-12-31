@@ -13,6 +13,7 @@ static unsafe class Ui
     [DllImport(CoreFoundation)] static extern double CFAbsoluteTimeGetCurrent();
     [DllImport(CoreFoundation)] static extern nint CFRunLoopTimerCreate(nint allocator, double first, double interval, nuint flags, nint order, delegate* unmanaged<nint, nint, void> run, nint context);
     [DllImport(CoreFoundation)] static extern void CFRunLoopTimerSetTolerance(nint timer, double tolerance);
+    [DllImport(CoreFoundation)] static extern void CFRunLoopTimerSetNextFireDate(nint timer, double date);
     [DllImport(CoreFoundation)] static extern void CFRunLoopAddTimer(nint loop, nint timer, nint mode);
     [DllImport(CoreFoundation)] static extern nint CFRunLoopObserverCreate(nint allocator, nuint activities, byte repeats, nint order, delegate* unmanaged<nint, nuint, nint, void> run, nint context);
     [DllImport(CoreFoundation)] static extern void CFRunLoopAddObserver(nint loop, nint observer, nint mode);
@@ -21,7 +22,7 @@ static unsafe class Ui
     static readonly ConcurrentQueue<Action> Work = new();
     static readonly nint MainQueue = NativeLibrary.GetExport(NativeLibrary.Load(System), "_dispatch_main_q");
     static readonly nint Modes = *(nint*)NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), "kCFRunLoopCommonModes");
-    static nint _app;
+    static nint _app, _timer;
     static Action? _tick;
 
     /// <summary>For the other threads.</summary>
@@ -48,13 +49,19 @@ static unsafe class Ui
     public static void Run(Action tick, double seconds)
     {
         _tick = tick;
-        nint timer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + seconds, seconds, 0, 0, &Tick, 0);
+        nint timer = _timer = CFRunLoopTimerCreate(0, CFAbsoluteTimeGetCurrent() + seconds, seconds, 0, 0, &Tick, 0);
         CFRunLoopTimerSetTolerance(timer, seconds / 10);
         CFRunLoopAddTimer(CFRunLoopGetMain(), timer, Modes);
         // All that changed is drawn once, before the loop sleeps and before Core Animation sends the pictures.
         nint observer = CFRunLoopObserverCreate(0, 1 << 5 /* before waiting */, 1, 0, &Paint, 0);
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, Modes);
         Cocoa.Call(_app, "run");
+    }
+
+    /// <summary>The next call of "tick" comes after this time, and the others follow as usual.</summary>
+    public static void Wait(double seconds)
+    {
+        if (_timer != 0) CFRunLoopTimerSetNextFireDate(_timer, CFAbsoluteTimeGetCurrent() + seconds);
     }
 
     [UnmanagedCallersOnly] static void Tick(nint timer, nint context) => Pooled(_tick!);

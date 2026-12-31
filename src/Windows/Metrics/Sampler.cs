@@ -22,8 +22,11 @@ public sealed class Sampler : IDisposable
     private long _detailed;
     private bool _disposed;
 
-    /// <summary>A panel is open. Otherwise what only a panel shows is read every five seconds.</summary>
+    /// <summary>A panel is open. Otherwise what only a panel shows is read every five seconds, and every thirty while the mouse is away.</summary>
     public volatile bool IsWatched;
+
+    /// <summary>The mouse is close to the strip: a panel may open.</summary>
+    public volatile bool IsNear;
 
     public Sampler()
     {
@@ -38,7 +41,7 @@ public sealed class Sampler : IDisposable
         lock (_lock)
         {
             if (_disposed) return Last;
-            bool details = IsWatched || ++_samples <= 3 || Stopwatch.GetElapsedTime(_detailed).TotalSeconds > 4.5;
+            bool details = IsWatched || ++_samples <= 3 || Stopwatch.GetElapsedTime(_detailed).TotalSeconds > (IsNear ? 4.5 : 29.5);
             if (details) ReadDetails();
             _often.Collect();
             Try(() => _cpu.Sample(_processes, details), ref _lastCpu);

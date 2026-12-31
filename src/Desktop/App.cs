@@ -17,7 +17,7 @@ static class App
     static PopupWindow? _popup;
     static PanelView? _panel;
     static PanelKind _kind;
-    static Snapshot? _last;
+    static Snapshot? _last, _prepared;
     static bool _light;
     static (PanelKind Kind, long Time) _justClosed;
 
@@ -56,8 +56,45 @@ static class App
         Updater.Changed += () => _panel?.InvalidateVisual();
         Updater.Replaced += Quit;
         Updater.CleanUp();
+        Icons.Loaded += () => Ui.Post(() => _panel?.InvalidateVisual());
         // Soon enough to come with the menu bar when the mouse calls it over an app in full screen.
-        Ui.Run(Follow, 0.2);
+        Cocoa.WatchDesktop(() =>
+        {
+            _moved = Environment.TickCount64;
+            Ui.Wait(0);
+        });
+        Ui.Run(Tick, 0.2);
+    }
+
+    static Cocoa.Spot _mouse;
+    static long _moved, _followed;
+
+    /// <summary>
+    /// Looking at the menu bar has a cost: often only when it may change, which is when the mouse moves at the top or another app or desktop comes.
+    /// While every screen shows its menu bar, the mouse does not matter either: once a second, together with the new values.
+    /// </summary>
+    static void Tick()
+    {
+        var mouse = Cocoa.Mouse();
+        long now = Environment.TickCount64;
+        if (mouse.X != _mouse.X || mouse.Y != _mouse.Y)
+        {
+            bool near = false;
+            foreach (var bar in Bars)
+            {
+                if (bar.Watches && (bar.IsAtTop(mouse) || bar.IsAtTop(_mouse))) _moved = now;
+                near |= bar.IsNear(mouse);
+            }
+            Sampler.IsNear = near;
+            _mouse = mouse;
+        }
+        bool calm = now - _moved > 3000;
+        if (!calm || now - _followed > 900)
+        {
+            _followed = now;
+            Follow();
+        }
+        if (calm && !Bars.Exists(b => b.Watches)) Ui.Wait(3);
     }
 
     static void Follow()
@@ -115,17 +152,25 @@ static class App
         if (!Samples.Demo) History.Push(data);
         PrepareIcons(data);
         _last = data;
+        if (Environment.TickCount64 - _followed > 900) Tick();
         UpdateBars(data);
         _panel?.Update(data);
     }
 
+    /// <summary>Finding an icon costs more than all the rest: only when a panel is open, or may open soon.</summary>
     static void PrepareIcons(Snapshot data)
     {
-        if (data.Cpu.Top != _last?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
-        if (data.Ram.Top != _last?.Ram.Top) Icons.Prepare(data.Ram.Top);
-        if (data.Disk.Top != _last?.Disk.Top) Icons.Prepare(data.Disk.Top);
-        if (data.Net.Top != _last?.Net.Top) Icons.Prepare(data.Net.Top);
-        if (data.Gpu.Top != _last?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+        if (_panel is null && !Sampler.IsNear)
+        {
+            _prepared = null;
+            return;
+        }
+        if (data.Cpu.Top != _prepared?.Cpu.Top) Icons.Prepare(data.Cpu.Top);
+        if (data.Ram.Top != _prepared?.Ram.Top) Icons.Prepare(data.Ram.Top);
+        if (data.Disk.Top != _prepared?.Disk.Top) Icons.Prepare(data.Disk.Top);
+        if (data.Net.Top != _prepared?.Net.Top) Icons.Prepare(data.Net.Top);
+        if (data.Gpu.Top != _prepared?.Gpu.Top) Icons.Prepare(data.Gpu.Top);
+        _prepared = data;
     }
 
     static void Toggle(BarWindow bar, PanelKind kind, double itemCentre)
@@ -141,6 +186,7 @@ static class App
         {
             // The programs were read up to five seconds ago.
             var now = Sampler.Refresh();
+            Sampler.IsNear = true;
             PrepareIcons(now);
             _last = now;
         }

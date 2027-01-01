@@ -31,6 +31,7 @@ internal sealed class Proc
     // Totals since its start, to compute the next rates.
     private long _cpuTime, _read, _written;
     internal int Round;
+    internal Software? Software;
     private string? _path;
     private bool _pathRead;
 
@@ -55,6 +56,15 @@ internal sealed class Proc
     }
 }
 
+/// <summary>A program as the user knows it: a web browser is one, with a process for each of its pages.</summary>
+internal sealed class Software(string key, string name)
+{
+    public readonly string Key = key, Name = name;
+    public double Value, Value2;
+    public bool Listed;
+    public int Round;
+}
+
 /// <summary>The programs that run. Kept from one reading to the next, so that reading them again costs no memory.</summary>
 internal sealed partial class ProcessTable
 {
@@ -62,6 +72,7 @@ internal sealed partial class ProcessTable
     private readonly Clock _clock = new();
     private readonly Dictionary<(int, long), Proc> _known = [];
     private readonly List<Proc> _processes = [];
+    private readonly Dictionary<string, Software> _software = [];
     private int _round;
 
     public IReadOnlyList<Proc> All => _processes;
@@ -84,22 +95,44 @@ internal sealed partial class ProcessTable
     /// <summary>Forgets the programs that have ended.</summary>
     private void End()
     {
+        foreach (var process in _processes) SoftwareOf(process).Round = _round;
+        foreach (var (key, software) in _software)
+            if (software.Round != _round) _software.Remove(key);
         if (_known.Count == _processes.Count) return;
         foreach (var (key, process) in _known)
             if (process.Round != _round) _known.Remove(key);
     }
 
-    /// <summary>The highest sums first. Equal ones keep the order of the system.</summary>
+    private Software SoftwareOf(Proc process)
+    {
+        if (process.Software is { } known) return known;
+        var (key, name) = Belongs(process) ?? ($"{process.Pid} {process.Created}", process.Name);
+        if (!_software.TryGetValue(key, out var software)) _software.Add(key, software = new Software(key, name));
+        return process.Software = software;
+    }
+
+    /// <summary>The program that shares its line with other processes, or null for a process on its own.</summary>
+    private partial (string Key, string Name)? Belongs(Proc process);
+
+    /// <summary>The programs with the highest sums first. Equal ones keep the order of the system.</summary>
     public ProcessStat[] Top(int count, Func<Proc, double> value, Func<Proc, double>? value2 = null, bool skipIdle = false)
     {
         Span<int> best = stackalloc int[count];
         Span<double> sums = stackalloc double[count];
         int found = 0;
+        foreach (var process in _processes) (process.Software!.Value, process.Software.Value2, process.Software.Listed) = (0, 0, false);
+        foreach (var process in _processes)
+        {
+            process.Software!.Value += value(process);
+            process.Software.Value2 += value2?.Invoke(process) ?? 0;
+        }
         for (int i = 0; i < _processes.Count; i++)
         {
-            var process = _processes[i];
-            double sum = value(process) + (value2?.Invoke(process) ?? 0);
-            if ((skipIdle && !(sum > 0)) || (found == count && !(sum > sums[^1])) || process.Name == Compression) continue;
+            var software = _processes[i].Software!;
+            if (software.Listed) continue;
+            software.Listed = true;
+            double sum = software.Value + software.Value2;
+            if ((skipIdle && !(sum > 0)) || (found == count && !(sum > sums[^1])) || software.Name == Compression) continue;
             int at = found < count ? found++ : count - 1;
             for (; at > 0 && sum > sums[at - 1]; at--) (best[at], sums[at]) = (best[at - 1], sums[at - 1]);
             (best[at], sums[at]) = (i, sum);
@@ -107,9 +140,14 @@ internal sealed partial class ProcessTable
         var top = new ProcessStat[found];
         for (int i = 0; i < found; i++)
         {
-            var process = _processes[best[i]];
-            top[i] = new ProcessStat(process.Pid, process.Name, process.Path, value(process), value2?.Invoke(process) ?? 0) { Created = process.Created };
+            var software = _processes[best[i]].Software!;
+            // First the one to close: the parts of a program are in folders below its own, and the oldest copy started the others.
+            // The system does not say when the processes of other users started.
+            var all = _processes.Where(p => p.Software == software).OrderBy(p => p.Created == 0).ThenBy(p => p.Path?.Length).ThenBy(p => p.Created).ToList();
+            top[i] = One(all[0], software.Name, software.Value, software.Value2) with { Path = all.Find(p => p.Path is not null)?.Path, Others = [.. all.Skip(1).Select(p => One(p, p.Name, 0, 0))] };
         }
         return top;
+
+        static ProcessStat One(Proc p, string name, double value, double value2) => new(p.Pid, name, p.Path, value, value2) { Created = p.Created };
     }
 }

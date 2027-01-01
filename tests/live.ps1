@@ -54,9 +54,10 @@ Start-Sleep 1
 if ([Win]::Visible($app.Id).Count -ne 1) { throw 'A click outside did not close the panel' }
 
 # The cross on the line of a program ends it. This one uses two processors, so it is on the first line.
-$code = 'using System.Threading; class Busy { static void Main() { new Thread(Work).Start(); Work(); } static void Work() { while (true) { } } }'
-powershell -NoProfile -Command "Add-Type -OutputAssembly '$PWD\shots\busy.exe' -OutputType ConsoleApplication -TypeDefinition '$code'"
-$busy = Start-Process shots\busy.exe -PassThru -WindowStyle Hidden
+$code = 'using System.Threading; class Busy { static void Main(string[] a) { if (a.Length > 0) Thread.Sleep(-1); new Thread(Work).Start(); Work(); } static void Work() { while (true) { } } }'
+powershell -NoProfile -Command "Add-Type -OutputAssembly '$PWD\shots\busy.exe' -OutputType WindowsApplication -TypeDefinition '$code'"
+$busy = Start-Process shots\busy.exe -PassThru
+$part = Start-Process shots\busy.exe part -PassThru # on the same line
 Start-Sleep 5
 [Win]::SetCursorPos($bar.L + [int]($width * 0.11), [int](($bar.T + $bar.B) / 2)) | Out-Null
 [Win]::Click()
@@ -77,6 +78,7 @@ Shot 'cross'
 Start-Sleep -Milliseconds 300
 [Win]::Click() # must not end the program of the next line
 if (-not $busy.WaitForExit(3000)) { $busy.Kill(); throw 'The cross did not end the program' }
+if (-not $part.WaitForExit(3000)) { $part.Kill(); throw 'The cross left a part of the program' }
 Start-Sleep 1
 Shot 'ended'
 if ([Win]::Visible($app.Id).Count -ne 2) { throw 'The panel closed with the program' }

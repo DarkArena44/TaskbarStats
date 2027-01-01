@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace TaskbarStats.Metrics;
 
 internal sealed unsafe partial class ProcessTable
@@ -58,6 +60,40 @@ internal sealed unsafe partial class ProcessTable
         }
         End();
         CompressedBytes = compressed;
+    }
+
+    private static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+    private readonly Dictionary<string, bool> _consoles = new(StringComparer.OrdinalIgnoreCase);
+
+    private partial (string Key, string Name)? Belongs(Proc process)
+    {
+        // The services of Windows work together. It does not always say where they are.
+        if (process.Path is not { } path) return ("Windows " + process.Name, process.Name);
+        bool isWindows = path.StartsWith(Windows, StringComparison.OrdinalIgnoreCase);
+        // A part of a program is in its folder, or in one below, and was started by it. Shops keep their games there, which are programs of their own.
+        if (!isWindows && !path.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase) && !path.Contains(@"\Games\", StringComparison.OrdinalIgnoreCase)
+            && _processes.Find(p => p.Pid == process.Parent) is { Path: { } above } parent && parent.Created < process.Created && parent.Session == process.Session
+            && above.LastIndexOf('\\') is > 2 and var folder && path.StartsWith(above[..(folder + 1)], StringComparison.OrdinalIgnoreCase) && !above.StartsWith(Windows, StringComparison.OrdinalIgnoreCase))
+        {
+            var whole = SoftwareOf(parent);
+            return (whole.Key, whole.Name);
+        }
+        // The same file twice is the same program, except for servers and tools, which are told apart.
+        if (!_consoles.TryGetValue(path, out bool console)) _consoles.Add(path, console = IsConsole(path));
+        return console ? null : isWindows ? ("Windows " + process.Name, process.Name) : ($"{process.Session} {path.ToUpperInvariant()}", process.Name);
+    }
+
+    /// <summary>Servers and tools do their work without a window.</summary>
+    internal static bool IsConsole(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0);
+            var head = new byte[4096];
+            int length = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false), at = BitConverter.ToInt32(head, 60) + 92;
+            return at < 0 || at + 2 > length || BitConverter.ToUInt16(head, at) != 2; // IMAGE_SUBSYSTEM_WINDOWS_GUI
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }
 
     internal static string? ReadPath(int pid)

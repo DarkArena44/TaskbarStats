@@ -12,11 +12,12 @@ static unsafe class Tasks
     public static bool End(ProcessStat program)
     {
         if (Samples.Demo || !CanEnd(program) || Native.kill(program.Pid, 15) != 0) return false;
-        // Asked first, then forced if it does not answer.
+        // Asked first, then forced if it does not answer. An app ends its other processes by itself.
         Background.Run(() =>
         {
             Thread.Sleep(3000);
-            if (Same(program)) Native.kill(program.Pid, 9);
+            foreach (var process in (ProcessStat[])[program, .. program.Others])
+                if (Same(process)) Native.kill(process.Pid, 9);
         });
         return true;
     }

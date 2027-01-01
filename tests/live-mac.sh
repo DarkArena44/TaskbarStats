@@ -54,16 +54,20 @@ echo 'ok: the menu opens and closes'
 echo '#include <pthread.h>
 #include <signal.h>
 void *work(void *p) { for (;;) __asm__(""); }
-int main(void) { pthread_t t; signal(SIGTERM, SIG_IGN); pthread_create(&t, 0, work, 0); pthread_create(&t, 0, work, 0); work(0); }' > "$tool-busy.c"
-clang "$tool-busy.c" -o "$tool-busy"
-"$tool-busy" & busy=$!
+int pause(void);
+int main(int n, char **a) { pthread_t t; signal(SIGTERM, SIG_IGN); if (n > 1) return pause(); pthread_create(&t, 0, work, 0); pthread_create(&t, 0, work, 0); work(0); }' > "$tool-busy.c"
+# An app with two processes, which have one line together.
+app="$HOME/Applications/Tbs-busy.app/Contents/MacOS"; mkdir -p "$app"
+clang "$tool-busy.c" -o "$app/tbs-busy"
+"$app/tbs-busy" & busy=$!
+"$app/tbs-busy" part & part=$!
 sleep 5; "$tool" click $(at 11); sleep 2; "$tool" down; sleep 1
 read -r px py pw ph <<< "$(windows | awk '$4 > 200')"
 "$tool" click $((px + 150)) $((py + ph - 173)); sleep 2; shot line
 kill -0 "$busy" || fail 'A click beside the cross ended a program'
 "$tool" move $((px + 279)) $((py + ph - 173)); sleep 2; shot cross
 "$tool" click $((px + 279)) $((py + ph - 173)); sleep 0.3; "$tool" click $((px + 279)) $((py + ph - 173)); sleep 1; shot ended; sleep 4
-if kill -0 "$busy" 2> /dev/null; then kill -9 "$busy"; fail 'The cross did not end the program'; fi
+if kill -0 "$busy" 2> /dev/null || kill -0 "$part" 2> /dev/null; then kill -9 "$busy" "$part"; fail 'The cross did not end the whole program'; fi
 [ "$(count)" = 2 ] || fail 'The panel closed with the program'
 "$tool" escape; sleep 1
 echo 'ok: the cross ends a program'

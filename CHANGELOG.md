@@ -1,5 +1,10 @@
 # Versions
 
+## 1.11.0
+
+- **Une seule ligne par logiciel** dans tous les panneaux, sur Windows et sur Mac : un navigateur ouvert n'occupe plus toute la liste, et la valeur affichée est son vrai total.
+- La croix ferme maintenant le logiciel en entier.
+
 ## 1.10.0
 
 - **Nouveau bouton « Nettoyer » dans le panneau RAM**, sur Windows et sur Mac. Il libère la mémoire que tes logiciels n'utilisent pas en ce moment et termine ce qui reste des logiciels fermés. Le bouton affiche ensuite combien de mémoire a été libérée.

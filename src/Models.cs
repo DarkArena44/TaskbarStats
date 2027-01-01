@@ -1,11 +1,13 @@
 namespace TaskbarStats;
 
-/// <summary>One line of a "Processus principaux" list. Value2 is only used by lists with two columns.</summary>
+/// <summary>A program: one line of a "Processus principaux" list. Value2 is only used by lists with two columns.</summary>
 public sealed record ProcessStat(int Pid, string Name, string? Path, double Value, double Value2 = 0)
 {
     /// <summary>When it started, in a unit of the system: identifiers are used again after a while. 0 when unknown.</summary>
     public long Created { get; init; }
     public (int, long) Id => (Pid, Created);
+    /// <summary>The other processes of the same program, which the values count too.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public ProcessStat[] Others { get; init; } = [];
 }
 
 /// <summary>Percentages are 0-100. Null means "this PC does not expose the value".</summary>

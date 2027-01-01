@@ -39,7 +39,7 @@ Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
 </table>
 
 - **Ton matériel :** chaque panneau donne le nom du composant, sa charge et son historique.
-- **Les apps gourmandes :** tu vois lesquelles utilisent le processeur, la mémoire, le disque, le réseau ou la carte graphique.
+- **Les apps gourmandes :** tu vois lesquelles utilisent le processeur, la mémoire, le disque, le réseau ou la carte graphique, avec une seule ligne par logiciel.
 - **Fin de tâche :** passe la souris sur une app et clique sur la croix pour la fermer.
 - **Nettoyer la RAM :** un bouton libère la mémoire inutilisée et termine ce qui reste des logiciels fermés, sans toucher à ceux qui sont ouverts.
 - **La santé du disque :** température, usure et total des données lues et écrites.

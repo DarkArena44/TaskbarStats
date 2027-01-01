@@ -26,6 +26,8 @@ static unsafe class Tasks
         // Windows starts Explorer again after this exit code, but not after 1.
         bool ended = Native.TerminateProcess(handle, -1) != 0;
         Native.CloseHandle(handle);
+        if (ended)
+            foreach (var other in program.Others) End(other);
         return ended;
     }
 

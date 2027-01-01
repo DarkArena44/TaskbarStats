@@ -56,6 +56,7 @@ static partial class Checks
         Check(!s.Net.ProcessRatesAvailable || traffic, "network of this process");
         Check(!Tasks.CanEnd(new ProcessStat(OperatingSystem.IsMacOS() ? 1 : 4, "system", null, 0)), "the system cannot be ended");
         Check(!Tasks.CanEnd(new ProcessStat(Environment.ProcessId, "reused", null, 0) { Created = 1 }), "nor a program that took the identifier of another");
+        Check(new[] { s.Cpu.Top, s.Ram.Top, s.Disk.Top, s.Net.Top }.All(top => top.Count(p => p.Name is "svchost" or "RuntimeBroker" or "mdworker_shared") == top.Where(p => p.Name is "svchost" or "RuntimeBroker" or "mdworker_shared").DistinctBy(p => p.Name).Count()), "one line for each program");
         Check(Cleaner.Leftovers(
         [
             new(1, 0, 1, "left", false), new(2, 1, 2, "left", false), // a closed program and its helper

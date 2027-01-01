@@ -1,4 +1,3 @@
-using System.IO;
 using System.Runtime.InteropServices;
 using TaskbarStats.Metrics;
 
@@ -25,7 +24,7 @@ public sealed unsafe partial class Cleaner
             string? home = Home(p.Path);
             var program = new ProcessStat(p.Pid, p.Name, p.Path, 0) { Created = p.Created };
             // Those of another session are services.
-            bool inUse = home is null || p.Session != session || Shown.Contains(p.Pid) || p.Created > recent || Works(p) || IsConsole(p.Path!) || !Tasks.CanEnd(program);
+            bool inUse = home is null || p.Session != session || Shown.Contains(p.Pid) || p.Created > recent || Works(p) || ProcessTable.IsConsole(p.Path!) || !Tasks.CanEnd(program);
             return new Running(p.Pid, launchers.Contains(p.Parent) ? 0 : p.Parent, p.Created, home, inUse) { Program = program };
         })];
     }
@@ -43,19 +42,6 @@ public sealed unsafe partial class Cleaner
         int at = parts[0] == "PROGRAMS" ? 1 : 0;
         // Windows itself looks after the programs of its store. Installers run from Temp.
         return parts.Length < at + 2 || parts.Contains("WINDOWSAPPS") || parts[0] is "TEMP" or "PACKAGES" ? null : parts[at];
-    }
-
-    /// <summary>Servers and tools do their work without a window.</summary>
-    static bool IsConsole(string path)
-    {
-        try
-        {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0);
-            var head = new byte[4096];
-            int length = file.ReadAtLeast(head, head.Length, throwOnEndOfStream: false), at = BitConverter.ToInt32(head, 60) + 92;
-            return at < 0 || at + 2 > length || BitConverter.ToUInt16(head, at) != 2; // IMAGE_SUBSYSTEM_WINDOWS_GUI
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }
 
     /// <summary>Hidden windows count too: a program needs one for its icon near the clock.</summary>

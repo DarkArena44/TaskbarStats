@@ -24,7 +24,7 @@ static class Samples
         {
             Name = "32 Go DDR5 6000 MHz", App = 9.62 * Go, Wired = 3.18 * Go, Compressed = 1.46 * Go, Used = 14.26 * Go, Free = 16.88 * Go, Swap = 0.42 * Go,
             PressurePercent = 46, Pressure = MemoryPressure.Normal,
-            Top = [P("chrome", 1384 * Mo), P("firefox", 912 * Mo), P("chrome", 641 * Mo), P("explorer", 318 * Mo), P("dwm", 276 * Mo), P("chrome", 254 * Mo), P("SearchHost", 187 * Mo), P("Taskmgr", 96 * Mo)],
+            Top = [P("chrome", 2279 * Mo), P("firefox", 912 * Mo), P("explorer", 318 * Mo), P("dwm", 276 * Mo), P("SearchHost", 187 * Mo), P("Taskmgr", 96 * Mo), P("svchost", 58 * Mo), P("notepad", 41 * Mo)],
         },
         new DiskStats
         {

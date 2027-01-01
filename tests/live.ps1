@@ -4,6 +4,15 @@ $ErrorActionPreference = 'Stop'
 Set-DisplayResolution -Width 1920 -Height 1080 -Force
 Start-Sleep 3
 Write-Host "Taskbar window: $([Win]::FindWindowW('Shell_TrayWnd', $null))"
+# Three programs for the cleaning: what remains of a closed one, one with a hidden window, and one that works for this script.
+$code = 'using System.Windows.Forms; class Program { static void Main(string[] a) { if (a.Length > 0) { var handle = new Form().Handle; Application.Run(); } System.Threading.Thread.Sleep(-1); } }'
+foreach ($name in 'left', 'shown', 'held') { New-Item "$env:LOCALAPPDATA\Tbs-$name" -ItemType Directory -Force | Out-Null }
+powershell -NoProfile -Command "Add-Type -OutputAssembly '$env:LOCALAPPDATA\Tbs-left\tbs-left.exe' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms -TypeDefinition '$code'"
+foreach ($name in 'shown', 'held') { Copy-Item "$env:LOCALAPPDATA\Tbs-left\tbs-left.exe" "$env:LOCALAPPDATA\Tbs-$name\tbs-$name.exe" }
+cmd /c start '""' "$env:LOCALAPPDATA\Tbs-left\tbs-left.exe"
+cmd /c start '""' "$env:LOCALAPPDATA\Tbs-shown\tbs-shown.exe" window
+$held = Start-Process "$env:LOCALAPPDATA\Tbs-held\tbs-held.exe" -PassThru
+$started = Get-Date
 $app = Start-Process dist\TaskbarStats.exe -PassThru
 Start-Sleep 12
 $app.Refresh()
@@ -76,6 +85,28 @@ Remove-Item shots\busy.exe
 [Win]::Click()
 Start-Sleep 1
 Write-Host 'ok: the cross ends a program'
+
+# The cleaning ends what remains of a closed program, and nothing else.
+if (@(Get-Process tbs-left, tbs-shown, tbs-held).Count -ne 3) { throw 'The programs for the cleaning do not run' }
+while (((Get-Date) - $started).TotalSeconds -lt 65) { Start-Sleep 1 }
+[Win]::SetCursorPos($bar.L + [int]($width * 0.28), [int](($bar.T + $bar.B) / 2)) | Out-Null
+[Win]::Click()
+Start-Sleep 2
+$panel = [Win]::Visible($app.Id) | Where-Object { $_.B - $_.T -gt 200 }
+[Win]::SetCursorPos($panel.L + 255, $panel.T + 304) | Out-Null
+Shot 'ram-before'
+[Win]::Click()
+Start-Sleep 1
+Shot 'cleaning'
+Start-Sleep 5
+Shot 'cleaned'
+if (Get-Process tbs-left -ErrorAction SilentlyContinue) { throw 'The cleaning left a closed program' }
+if (@(Get-Process tbs-shown, tbs-held -ErrorAction SilentlyContinue).Count -ne 2) { throw 'The cleaning ended a program in use' }
+Stop-Process -Name tbs-shown, tbs-held
+[Win]::SetCursorPos(700, 300) | Out-Null
+[Win]::Click()
+Start-Sleep 1
+Write-Host 'ok: the cleaning ends what remains of a closed program'
 
 # Explorer restarts: the strip must come back by itself.
 Stop-Process -Name explorer -Force

@@ -31,7 +31,7 @@ Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
 <table>
 <tr>
 <td align="center" valign="top" width="20%"><b>Processeur</b><br><br><img src="docs/Cpu.png" alt="Panneau Processeur"></td>
-<td align="center" valign="top" width="20%"><b>RAM</b><br><br><img src="docs/Ram.png" alt="Panneau RAM, avec la croix pour fermer une app"></td>
+<td align="center" valign="top" width="20%"><b>RAM</b><br><br><img src="docs/Ram.png" alt="Panneau RAM, avec le bouton pour nettoyer et la croix pour fermer une app"></td>
 <td align="center" valign="top" width="20%"><b>Disque</b><br><br><img src="docs/Disk.png" alt="Panneau Disque"></td>
 <td align="center" valign="top" width="20%"><b>Réseau</b><br><br><img src="docs/Net.png" alt="Panneau Réseau"></td>
 <td align="center" valign="top" width="20%"><b>GPU</b><br><br><img src="docs/Gpu.png" alt="Panneau GPU"></td>
@@ -41,6 +41,7 @@ Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
 - **Ton matériel :** chaque panneau donne le nom du composant, sa charge et son historique.
 - **Les apps gourmandes :** tu vois lesquelles utilisent le processeur, la mémoire, le disque, le réseau ou la carte graphique.
 - **Fin de tâche :** passe la souris sur une app et clique sur la croix pour la fermer.
+- **Nettoyer la RAM :** un bouton libère la mémoire inutilisée et termine ce qui reste des logiciels fermés, sans toucher à ceux qui sont ouverts.
 - **La santé du disque :** température, usure et total des données lues et écrites.
 - **La connexion :** débits, latence, coupures et adresses IP.
 - **Les mises à jour :** le bouton « MAJ » installe la dernière version et garde tes réglages.

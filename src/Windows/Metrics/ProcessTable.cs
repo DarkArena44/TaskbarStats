@@ -45,6 +45,7 @@ internal sealed unsafe partial class ProcessTable
                 {
                     var name = new ReadOnlySpan<char>(*(char**)(entry + 64), *(ushort*)(entry + 56) / 2);
                     if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+                    (process.Parent, process.Session) = ((int)*(long*)(entry + 88), *(int*)(entry + 100));
                     process.Name = name is "MemCompression" ? Compression : name.ToString();
                 }
                 if (process.Name == Compression) compressed = *(long*)(entry + 144); // total working set

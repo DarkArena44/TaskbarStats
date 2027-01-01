@@ -34,6 +34,12 @@ internal static unsafe class Native
     [DllImport("kernel32.dll")] public static extern int QueryMemoryResourceNotification(nint handle, int* state);
     [DllImport("kernel32.dll")] public static extern int GetProcessTimes(nint process, long* created, long* ended, long* kernel, long* user);
     [DllImport("kernel32.dll")] public static extern int IsProcessCritical(nint process, int* critical);
+    [DllImport("kernel32.dll")] public static extern int K32EmptyWorkingSet(nint process);
+    [DllImport("ntdll.dll")] public static extern int NtSetSystemInformation(int infoClass, void* buffer, int length);
+    [DllImport("ntdll.dll")] public static extern int RtlAdjustPrivilege(int privilege, byte enable, byte thread, byte* before);
+    [DllImport("user32.dll")] public static extern int EnumWindows(delegate* unmanaged<nint, nint, int> found, nint data);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint window, int* pid);
+    [DllImport("user32.dll")] public static extern int GetClassNameW(nint window, char* name, int size);
     [DllImport("kernel32.dll")] public static extern int TerminateProcess(nint process, int exitCode);
     [DllImport("kernel32.dll")] public static extern nint OpenProcess(uint access, int inherit, int pid);
     [DllImport("kernel32.dll")] public static extern int QueryFullProcessImageNameW(nint process, uint flags, char* name, uint* size);

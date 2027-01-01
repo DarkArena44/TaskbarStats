@@ -11,7 +11,7 @@ internal sealed unsafe class Machine
 {
     // ---- processor ----
 
-    private readonly uint _host = Native.mach_host_self();
+    private static readonly uint _host = Native.mach_host_self();
     private readonly string? _cpuName = Hardware.Clean(Encoding.UTF8.GetString(Native.Sysctl("machdep.cpu.brand_string")));
     private readonly bool[] _efficient = EfficientCores();
     private readonly DateTime _started = DateTime.UnixEpoch.AddSeconds(Native.SysctlNumber("kern.boottime"));
@@ -118,14 +118,20 @@ internal sealed unsafe class Machine
         return (type != "" ? " " + type : "") + (speed != "" ? $" {speed} MHz" : "");
     }
 
-    public RamStats Ram()
+    public static (double Used, double Wired, double Compressed) Memory()
     {
         uint count = 38;
         byte* vm = stackalloc byte[152 + 104];
         if (Native.host_statistics64(_host, 4, vm, ref count) != 0) throw new InvalidOperationException("host_statistics64");
         double Pages(int offset) => (double)*(uint*)(vm + offset) * Environment.SystemPageSize;
         double active = Pages(4), inactive = Pages(8), wired = Pages(12), purgeable = Pages(88), speculative = Pages(92), compressed = Pages(128), files = Pages(136);
-        double used = Math.Clamp(active + inactive + speculative + wired + compressed - purgeable - files, wired + compressed, _memory);
+        double used = Math.Clamp(active + inactive + speculative + wired + compressed - purgeable - files, wired + compressed, Native.SysctlNumber("hw.memsize"));
+        return (used, wired, compressed);
+    }
+
+    public RamStats Ram()
+    {
+        var (used, wired, compressed) = Memory();
         var swap = Native.Sysctl("vm.swapusage"); // total, available, used
         return new RamStats
         {

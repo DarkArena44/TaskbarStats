@@ -66,6 +66,18 @@ internal static unsafe class Cocoa
 
     public static Area AreaOf(nint o, string selector) => GetArea(o, sel_registerName(selector));
 
+    /// <summary>It is in the Dock or in the menu bar. The helpers of web browsers say so too, but are only there for their app.</summary>
+    public static bool IsApp(int pid, string path)
+    {
+        nint pool = objc_autoreleasePoolPush();
+        try
+        {
+            nint app = Call(Class("NSRunningApplication"), "runningApplicationWithProcessIdentifier:", pid);
+            return app != 0 && Call(app, "activationPolicy") is var policy && (policy == 0 || policy == 1 && !path.Contains("/Frameworks/", StringComparison.Ordinal));
+        }
+        finally { objc_autoreleasePoolPop(pool); }
+    }
+
     public static string? Text(nint s) => s == 0 ? null : Marshal.PtrToStringUTF8(Call(s, "UTF8String"));
 
     // ---- screens ----

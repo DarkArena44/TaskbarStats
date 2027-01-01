@@ -21,6 +21,8 @@ internal sealed class Proc
     public int Pid;
     public long Created;
     public string Name = "";
+    public int Parent { get; set; } // only known on Windows, as the next one
+    public int Session { get; set; }
     public double Cpu;          // % of one core
     public double PrivateBytes;
     public double ReadRate;
@@ -61,6 +63,8 @@ internal sealed partial class ProcessTable
     private readonly Dictionary<(int, long), Proc> _known = [];
     private readonly List<Proc> _processes = [];
     private int _round;
+
+    public IReadOnlyList<Proc> All => _processes;
 
     private void Begin()
     {

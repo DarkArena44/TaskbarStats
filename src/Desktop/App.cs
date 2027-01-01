@@ -13,6 +13,7 @@ static class App
     static readonly Sampler Sampler = new();
     static readonly Histories History = Samples.Demo ? Samples.History() : new();
     static readonly Updater Updater = new();
+    static readonly Cleaner Cleaner = new();
     static readonly List<BarWindow> Bars = []; // one for each screen
     static PopupWindow? _popup;
     static PanelView? _panel;
@@ -54,6 +55,7 @@ static class App
         Ui.Guard(Follow);
         new Thread(SampleLoop, 256 << 10) { IsBackground = true }.Start();
         Updater.Changed += () => _panel?.InvalidateVisual();
+        Cleaner.Changed += () => _panel?.InvalidateVisual();
         Updater.Replaced += Quit;
         Updater.CleanUp();
         Icons.Loaded += () => Ui.Post(() => _panel?.InvalidateVisual());
@@ -200,7 +202,9 @@ static class App
             Update: Updater.Run,
             UpdateLabel: () => Updater.Label,
             CanEnd: Tasks.CanEnd,
-            End: Tasks.End));
+            End: Tasks.End,
+            Clean: Cleaner.Run,
+            CleanLabel: () => Cleaner.Label));
         view.Update(_last);
         var popup = Prepare(bar, view, itemCentre);
         (_panel, _kind) = (view, kind);

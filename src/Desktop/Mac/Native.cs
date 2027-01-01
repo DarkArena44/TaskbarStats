@@ -19,6 +19,9 @@ internal static unsafe class Native
     [DllImport(System)] private static extern int sysctlbyname(string name, byte* value, ref nint size, nint newValue, nint newSize);
     [DllImport(System)] public static extern int proc_listallpids(int* pids, int bytes);
     [DllImport(System)] public static extern int proc_pid_rusage(int pid, int flavor, byte* usage);
+    [DllImport(System)] public static extern int proc_pidinfo(int pid, int flavor, ulong argument, byte* info, int size);
+    [DllImport(System)] public static extern nint mmap(nint address, nint size, int protection, int flags, int file, long offset);
+    [DllImport(System)] public static extern int munmap(nint address, nint size);
     [DllImport(System)] public static extern int kill(int pid, int signal);
     [DllImport(System)] public static extern int proc_pidpath(int pid, byte* path, uint size);
 

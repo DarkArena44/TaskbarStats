@@ -12,6 +12,7 @@ static unsafe class App
     static readonly Sampler Sampler = new();
     static readonly Histories History = Samples.Demo ? Samples.History() : new();
     static readonly Updater Updater = new();
+    static readonly Cleaner Cleaner = new();
     static readonly ManualResetEventSlim Ended = new();
     static BarWindow? _bar;
     static PanelWindow? _panel;
@@ -53,6 +54,7 @@ static unsafe class App
         Ui.Guard(KeepBarInPlace);
         new Thread(SampleLoop, 256 << 10) { IsBackground = true }.Start();
         Updater.Changed += () => _panel?.View.InvalidateVisual();
+        Cleaner.Changed += () => _panel?.View.InvalidateVisual();
         Updater.CleanUp();
         Icons.Loaded += () => Ui.Post(() => _panel?.View.InvalidateVisual());
         Ui.Run();
@@ -151,7 +153,9 @@ static unsafe class App
             Update: Updater.Run,
             UpdateLabel: () => Updater.Label,
             CanEnd: Tasks.CanEnd,
-            End: Tasks.End));
+            End: Tasks.End,
+            Clean: Cleaner.Run,
+            CleanLabel: () => Cleaner.Label));
         view.Update(_last);
         var panel = _panel = new PanelWindow(kind, view);
         panel.Closed += () =>

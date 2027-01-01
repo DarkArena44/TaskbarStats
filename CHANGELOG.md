@@ -1,5 +1,10 @@
 # Versions
 
+## 1.10.0
+
+- **Nouveau bouton « Nettoyer » dans le panneau RAM**, sur Windows et sur Mac. Il libère la mémoire que tes logiciels n'utilisent pas en ce moment et termine ce qui reste des logiciels fermés. Le bouton affiche ensuite combien de mémoire a été libérée.
+- Tes logiciels ouverts restent ouverts, même réduits à côté de l'horloge ou dans la barre des menus.
+
 ## 1.9.1
 
 - Le panneau Processeur n'affiche plus la charge moyenne.

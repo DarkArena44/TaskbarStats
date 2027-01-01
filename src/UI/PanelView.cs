@@ -4,7 +4,7 @@ public enum PanelKind { Cpu, Ram, Disk, Net, Gpu }
 
 public sealed record PanelActions(Action StorageSettings, Action NetworkSettings,
     Action WifiPermission, Action ResetTotals, Action RefreshIp, Action Elevate, Action Update, Func<string> UpdateLabel,
-    Func<ProcessStat, bool> CanEnd, Func<ProcessStat, bool> End);
+    Func<ProcessStat, bool> CanEnd, Func<ProcessStat, bool> End, Action Clean, Func<string> CleanLabel);
 
 /// <summary>One popup. Coordinates are pixels of the 2x screenshots, relative to the panel's top-left corner.</summary>
 public sealed class PanelView(PanelKind kind, Histories history, PanelActions actions) : View
@@ -367,6 +367,9 @@ public sealed class PanelView(PanelKind kind, Histories history, PanelActions ac
         Area(p, history.Ram, 402, 580);
 
         Section(p, 609, "Détails");
+        string clean = actions.CleanLabel();
+        double width = Px.Width(clean, Look.Text) + 32;
+        Button(p, new Rect(Right - width, 589, width, 40), clean, actions.Clean);
         Row(p, 661, null, "Utilisée", Format.Size(r.Used, 1024));
         p.Clip(Left, 690, Right - Left, 20, 8);
         p.Box(Left, 690, Right - Left, 20, 0, Look.BarTrack);

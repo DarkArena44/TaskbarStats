@@ -56,6 +56,15 @@ static partial class Checks
         Check(!s.Net.ProcessRatesAvailable || traffic, "network of this process");
         Check(!Tasks.CanEnd(new ProcessStat(OperatingSystem.IsMacOS() ? 1 : 4, "system", null, 0)), "the system cannot be ended");
         Check(!Tasks.CanEnd(new ProcessStat(Environment.ProcessId, "reused", null, 0) { Created = 1 }), "nor a program that took the identifier of another");
+        Check(Cleaner.Leftovers(
+        [
+            new(1, 0, 1, "left", false), new(2, 1, 2, "left", false), // a closed program and its helper
+            new(3, 0, 1, "open", true), new(4, 3, 2, "open", false), // one that is open
+            new(5, 0, 1, null, true), new(6, 5, 2, "used", false), // works for a program that runs
+            new(7, 0, 1, "host", false), new(8, 7, 2, null, true), // another program depends on it
+            new(9, 5, 0, "reused", false), // its parent ended, and a newer program has that identifier
+        ]).Select(p => p.Pid).SequenceEqual([1, 2, 9]), "what remains of closed programs");
+        Check(Cleaner.Look().Where(p => p.Pid == Environment.ProcessId).All(p => p.InUse), "the cleaning keeps this app");
         // One slow sample can come from a busy machine, two come from the app.
         times.Sort();
         double slowest = times[^1];
@@ -91,7 +100,7 @@ static partial class Checks
         var history = Samples.History();
         Icons.Prepare([.. Samples.Data.Cpu.Top, .. Samples.Data.Ram.Top, .. Samples.Data.Disk.Top, .. Samples.Data.Net.Top, .. Samples.Data.Gpu.Top]);
         Thread.Sleep(3000); // they are read in the background
-        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ", p => p.Name is not ("dwm" or "WindowServer"), _ => false);
+        var none = new PanelActions(() => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => { }, () => "MAJ", p => p.Name is not ("dwm" or "WindowServer"), _ => false, () => { }, () => "Nettoyer");
         foreach (var kind in Enum.GetValues<PanelKind>())
         {
             var view = new PanelView(kind, history, none);

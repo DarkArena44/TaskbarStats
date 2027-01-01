@@ -2,6 +2,15 @@
 # Installs the disk image, starts the app, clicks every item of the strip and takes screenshots. Argument: the disk image.
 . "$(dirname "$0")/desktop-mac.sh"
 install "$1"
+# For the cleaning: what remains of a closed app, and an app that works for this script.
+echo 'int pause(void); int main(void) { return pause(); }' > "$tool-idle.c"
+for name in left held; do
+    mkdir -p "$HOME/Applications/Tbs-$name.app/Contents/MacOS"
+    clang -Wno-implicit-function-declaration "$tool-idle.c" -o "$HOME/Applications/Tbs-$name.app/Contents/MacOS/tbs-$name"
+done
+("$HOME/Applications/Tbs-left.app/Contents/MacOS/tbs-left" > /dev/null 2>&1 &)
+"$HOME/Applications/Tbs-held.app/Contents/MacOS/tbs-held" & held=$!
+started=$SECONDS
 # Not the desktop: there, a click makes macOS put the windows aside.
 open -a TextEdit README.md
 for _ in $(seq 20); do sleep 0.5; read -r ox oy ow oh <<< "$("$tool" windows TextEdit | head -1)"; [ -n "$oh" ] && break; done
@@ -58,6 +67,17 @@ if kill -0 "$busy" 2> /dev/null; then kill -9 "$busy"; fail 'The cross did not e
 [ "$(count)" = 2 ] || fail 'The panel closed with the program'
 "$tool" escape; sleep 1
 echo 'ok: the cross ends a program'
+# The cleaning ends what remains of a closed app, and nothing else.
+pgrep -x tbs-left && pgrep -x tbs-held || fail 'The apps for the cleaning do not run'
+while [ $((SECONDS - started)) -lt 65 ]; do sleep 1; done
+"$tool" click $(at 28); sleep 2; shot ram-before
+read -r px py pw ph <<< "$(windows | awk '$4 > 200')"
+"$tool" click $((px + 255)) $((py + 304)); sleep 1; shot cleaning
+for n in 1 2 3 4; do sleep 2; shot "cleaned$n"; done
+pgrep -x tbs-left && fail 'The cleaning left a closed app'
+kill "$held" || fail 'The cleaning ended an app in use'
+"$tool" escape; sleep 1
+echo 'ok: the cleaning ends what remains of a closed app'
 "$tool" click $((ox + 20)) $((oy + oh - 20)); sleep 1
 "$tool" fullscreen; sleep 4; shot full
 [ "$(count)" = 0 ] || fail 'The strip stays over an app in full screen without its menu bar'

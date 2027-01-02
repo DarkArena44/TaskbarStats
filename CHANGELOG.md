@@ -1,5 +1,9 @@
 # Versions
 
+## 1.12.3
+
+- **Processeur :** dans la liste des logiciels, 1 % veut maintenant dire 1 % de tout le processeur, comme pour le total. Plus rien ne dépasse 100 %.
+
 ## 1.12.2
 
 - **Mac :** les panneaux sont plus petits sur les petits écrans, par exemple de 25 % sur un MacBook de 13 pouces.

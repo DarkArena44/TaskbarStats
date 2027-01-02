@@ -91,7 +91,7 @@ internal sealed unsafe partial class ProcessTable
             var name = line.Trim();
             if (name.IsEmpty) continue;
             bool known = _others.TryGetValue(pid, out var before);
-            double load = seconds > 0 && known ? Math.Max(0, time - before.Seconds) / seconds * 100 : 0;
+            double load = seconds > 0 && known ? Math.Max(0, time - before.Seconds) / (seconds * Environment.ProcessorCount) * 100 : 0;
             next[pid] = (load, memory * 1024, time, known && name.SequenceEqual(before.Name) ? before.Name : name.ToString());
         }
         _others = next;

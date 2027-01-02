@@ -9,7 +9,7 @@ public static class Format
 
     public static string Percent(double v) => Math.Round(v).ToString("0", Fr) + "%";
 
-    public static string Percent1(double v) => v.ToString("0.0", Fr) + "%";
+    public static string Percent1(double v) => Math.Min(v, 100).ToString("0.0", Fr) + "%";
 
     public static string Number(double v) => v.ToString("0.00", Fr);
 

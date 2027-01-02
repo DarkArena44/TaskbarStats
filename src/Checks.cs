@@ -44,7 +44,7 @@ static partial class Checks
         Check(s.Cpu.Total is >= 0 and <= 100 && Math.Abs(s.Cpu.Total - s.Cpu.System - s.Cpu.User) < 1, "cpu total = system + user");
         Check(s.Cpu.Cores.Length == Math.Min(64, Environment.ProcessorCount), "one load per core");
         Check(s.Cpu.FrequencyMHz is > 200 and < 10000 || OperatingSystem.IsMacOS(), "cpu frequency");
-        Check(s.Cpu.Top.Length > 0 && s.Cpu.Top.All(p => p.Name.Length > 0), "cpu processes");
+        Check(s.Cpu.Top.Length > 0 && s.Cpu.Top.All(p => p.Name.Length > 0 && p.Value <= 100), "cpu processes");
         Check(Math.Abs(s.Ram.App + s.Ram.Wired + s.Ram.Compressed - s.Ram.Used) < 1e6, "ram parts add up");
         Check(s.Ram.UsedPercent is > 1 and < 100 && s.Ram.Top.Length == 8, "ram");
         Check(s.Disk.UsedPercent is > 1 and < 100, "disk space");

@@ -23,7 +23,7 @@ internal sealed class Proc
     public string Name = "";
     public int Parent { get; set; } // only known on Windows, as the next one
     public int Session { get; set; }
-    public double Cpu;          // % of one core
+    public double Cpu;          // % of the whole processor
     public double PrivateBytes;
     public double ReadRate;
     public double WriteRate;
@@ -39,7 +39,7 @@ internal sealed class Proc
     public void Count(long cpuTime, long read, long written, double seconds, bool isNew)
     {
         bool known = !isNew && seconds > 0;
-        Cpu = known ? Math.Max(0, cpuTime - _cpuTime) / (seconds * 1e7) * 100 : 0;
+        Cpu = known ? Math.Max(0, cpuTime - _cpuTime) / (seconds * 1e7 * Environment.ProcessorCount) * 100 : 0;
         ReadRate = known ? Math.Max(0, read - _read) / seconds : 0;
         WriteRate = known ? Math.Max(0, written - _written) / seconds : 0;
         (_cpuTime, _read, _written) = (cpuTime, read, written);

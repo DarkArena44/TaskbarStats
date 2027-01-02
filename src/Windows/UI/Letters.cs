@@ -536,9 +536,91 @@ public static unsafe class Letters
         int At(int i, int j) => (uint)i < (uint)width && (uint)j < (uint)height ? _alpha[j * width + i] : 0;
     }
 
+    /// <summary>In pixels for each em. Bigger letters are sharp wherever they are.</summary>
+    const float Large = 26;
+
+    /// <summary>How far a letter may move, in pixels, and what each pixel costs it in sharpness.</summary>
+    const float Far = 0.375f, Cost = 0.3f;
+
+    /// <summary>A letter at one of four places inside a pixel.</summary>
+    readonly record struct Stamp(int X, int Y, int Width, byte[] Alpha, float Sharpness);
+
+    static int _gammaOfSystem = 8;
+    static readonly Dictionary<(nint Face, ushort Glyph, float Size), Stamp[]> Stamps = [];
+
+    /// <summary>
+    /// Small letters: their heights are fitted to the pixels, and each one moves by a part of a pixel
+    /// to where its stems fill whole columns. Anywhere else a stem is spread over two, which looks blurred.
+    /// </summary>
+    static bool DrawSmall(Surface target, Run run, float size, float x, float y, float scale, uint color)
+    {
+        for (int i = 0; i < run.Glyphs.Length; x += run.Advances[i++] * scale)
+        {
+            if (!Stamps.TryGetValue((run.Face.Pointer, run.Glyphs[i], size), out var shapes))
+            {
+                if (Stamps.Count > 1000) Stamps.Clear();
+                shapes = new Stamp[4];
+                for (int part = 0; part < 4; part++)
+                    if (!Shaped(run.Face.Pointer, run.Glyphs[i], size, part / 4f, out shapes[part])) return false;
+                Stamps.Add((run.Face.Pointer, run.Glyphs[i], size), shapes);
+            }
+            int near = (int)MathF.Round(x * 4), best = near;
+            float most = float.MinValue;
+            for (int at = near - 2; at <= near + 2; at++)
+            {
+                float away = MathF.Abs(at / 4f - x), score = shapes[at & 3].Sharpness - away * Cost;
+                if (away > Far || score <= most) continue;
+                (most, best) = (score, at);
+            }
+            var shape = shapes[best & 3];
+            if (shape.Width == 0) continue;
+            SetGamma(OnScreen ? _gammaOfSystem : 0);
+            int x0 = (best >> 2) + shape.X, y0 = (int)y + shape.Y, height = shape.Alpha.Length / shape.Width;
+            for (int py = Math.Max(y0, target.Y); py < Math.Min(y0 + height, target.Y + target.Height); py++)
+            {
+                uint* pixels = target.Row(py);
+                for (int px = Math.Max(x0, target.X); px < Math.Min(x0 + shape.Width, target.X + target.Width); px++)
+                    Blend(shape.Alpha[(py - y0) * shape.Width + px - x0], color, ref pixels[px]);
+            }
+        }
+        return true;
+    }
+
+    static bool Shaped(nint face, ushort glyph, float size, float part, out Stamp shape)
+    {
+        shape = default;
+        nint analysis = 0;
+        float advance = 0;
+        var run = new GlyphRun { Face = face, Size = size, Count = 1, Glyphs = &glyph, Advances = &advance };
+        float* matrix = stackalloc float[6] { 1, 0, 0, 1, part, 0 };
+        if (((delegate* unmanaged<nint, GlyphRun*, float*, int, int, int, int, float, float, nint*, int>)Com.Method(Smooth, 30))
+            (Smooth, &run, matrix, 5 /* NATURAL_SYMMETRIC */, 0 /* natural */, 2 /* fitted to the grid */, 1 /* grayscale */, 0, 0, &analysis) < 0) return false;
+        try
+        {
+            var bounds = stackalloc int[4];
+            if (((delegate* unmanaged<nint, int, int*, int>)Com.Method(analysis, 3))(analysis, 0, bounds) < 0) return false;
+            int width = bounds[2] - bounds[0], count = width * (bounds[3] - bounds[1]);
+            if (count <= 0) return true;
+            var alphas = new byte[count];
+            fixed (byte* alpha = alphas)
+                if (((delegate* unmanaged<nint, int, int*, byte*, uint, int>)Com.Method(analysis, 4))(analysis, 0, bounds, alpha, (uint)count) < 0) return false;
+            float sum = 0, squares = 0;
+            foreach (byte a in alphas) (sum, squares) = (sum + a, squares + a * a);
+            float gamma, contrast, level;
+            if (((delegate* unmanaged<nint, nint, float*, float*, float*, int>)Com.Method(analysis, 5))(analysis, Parameters, &gamma, &contrast, &level) < 0) return false;
+            _gammaOfSystem = gamma < 1 ? 0 : Math.Min(12, (int)((gamma - 1f) * 10f));
+            SetContrast(1); // as Windows does for letters in grays
+            foreach (ref byte a in alphas.AsSpan()) a = Contrast[a];
+            shape = new Stamp(bounds[0], bounds[1], width, alphas, sum == 0 ? 0 : squares / (sum * 255));
+            return true;
+        }
+        finally { Com.Release(analysis); }
+    }
+
     /// <summary>Letters with their true shapes and places, as on a Mac. x and y are in pixels.</summary>
     static bool DrawSmooth(Surface target, Run run, float em, float x, float y, float scale, uint color)
     {
+        if (em * scale < Large && run.Level == 0 && run.Offsets.AsSpan().IndexOfAnyExcept(0) < 0) return DrawSmall(target, run, em * scale, x, y, scale, color);
         float left = MathF.Floor(x);
         nint analysis = 0;
         fixed (ushort* glyphs = run.Glyphs)
@@ -610,18 +692,21 @@ public static unsafe class Letters
         }
     }
 
+    static void SetContrast(float k)
+    {
+        if (k == _contrast) return;
+        _contrast = k;
+        for (int i = 1; i < 255; i++)
+        {
+            float a = i * (1f / 255), more = a * (k + 1) / (a * k + 1);
+            Contrast[i] = (byte)(more * 255 + 0.5f);
+        }
+        Contrast[255] = 255;
+    }
+
     static void ApplyContrast(float k, int count)
     {
-        if (k != _contrast)
-        {
-            _contrast = k;
-            for (int i = 1; i < 255; i++)
-            {
-                float a = i * (1f / 255), more = a * (k + 1) / (a * k + 1);
-                Contrast[i] = (byte)(more * 255 + 0.5f);
-            }
-            Contrast[255] = 255;
-        }
+        SetContrast(k);
         foreach (ref byte a in _alpha.AsSpan(0, count)) a = Contrast[a];
     }
 

@@ -1,5 +1,9 @@
 # Versions
 
+## 1.12.5
+
+- **Windows :** les lettres sont plus nettes, dans les panneaux comme dans la barre des tâches, quand l'écran est réglé sur 100, 125 ou 150 %.
+
 ## 1.12.4
 
 - Les panneaux sont 5 % plus grands, sur Windows et sur Mac.

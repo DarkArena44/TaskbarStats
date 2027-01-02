@@ -1,5 +1,11 @@
 # Versions
 
+## 1.12.0
+
+- **Windows, un affichage bien plus beau :** les lettres sont lissées comme sur Mac, et les panneaux sont plus grands quand l'écran est réglé sur 100 %. Ils font 50 % de plus sur un écran 1440p.
+- **Mac :** les noms trop longs finissent par « ... » au lieu d'un seul point.
+- Une app mise à jour pendant qu'elle est ouverte reste sur une seule ligne.
+
 ## 1.11.0
 
 - **Une seule ligne par logiciel** dans tous les panneaux, sur Windows et sur Mac : un navigateur ouvert n'occupe plus toute la liste, et la valeur affichée est son vrai total.

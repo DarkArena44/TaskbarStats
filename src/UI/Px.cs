@@ -23,6 +23,9 @@ public sealed class Px(Canvas? canvas, double pixelsPerDip)
 
     double Snap(double v) => Math.Round(v * pixelsPerDip) / pixelsPerDip;
 
+    /// <summary>On screens with few pixels, the sides of a box are on whole ones, or they look blurred.</summary>
+    double Edge(double v) => pixelsPerDip < 2 ? Math.Round(v / 2 * pixelsPerDip) / pixelsPerDip * 2 : v;
+
     public static double Width(string s, TextStyle st) => Letters.Lay(s, st).Width * 2;
 
     /// <summary>Draws text whose capitals are centred on cy, shortened with "…" to maxWidth. Returns its width.</summary>
@@ -39,7 +42,7 @@ public sealed class Px(Canvas? canvas, double pixelsPerDip)
         return w * 2;
     }
 
-    public void Box(double x, double y, double w, double h, double radius, Brush fill) => canvas?.Rectangle(fill, null, x, y, w, h, radius);
+    public void Box(double x, double y, double w, double h, double radius, Brush fill) => canvas?.Rectangle(fill, null, Edge(x), Edge(y), Edge(x + w) - Edge(x), Edge(y + h) - Edge(y), radius);
 
     public void Frame(Pen pen, double x, double y, double w, double h, double radius = 0, Brush? fill = null) => canvas?.Rectangle(fill, pen, x, y, w, h, radius);
 

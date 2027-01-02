@@ -155,7 +155,7 @@ static unsafe class App
             CanEnd: Tasks.CanEnd,
             End: Tasks.End,
             Clean: Cleaner.Run,
-            CleanLabel: () => Cleaner.Label));
+            CleanLabel: () => Cleaner.Label)) { Wanted = PanelWindow.Zoom(_bar) };
         view.Update(_last);
         var panel = _panel = new PanelWindow(kind, view);
         panel.Closed += () =>

@@ -137,6 +137,8 @@ public static unsafe class Letters
     /// <summary>With maxWidth, a text that is too long ends with "…".</summary>
     public static Line Lay(string s, TextStyle st, double maxWidth = 0)
     {
+        // macOS draws a single dot of the "…" of this font.
+        s = s.Replace("…", "...", StringComparison.Ordinal);
         var line = new Line { Size = st.Size, Baseline = Baseline(st) };
         var face = Of(st);
         if (Plain(s, face, st.Size) is { } plain) line.Runs.Add(plain);
@@ -147,7 +149,7 @@ public static unsafe class Letters
             for (int i = s.Length - 1; i >= 0 && s[i] == ' '; i--) trailing += face.Advance(face.Glyph(' ')) * (st.Size / face.Units);
         if (maxWidth > 0 && width - trailing > maxWidth + Close)
         {
-            var dots = Plain("…", face, st.Size)!;
+            var dots = Plain("...", face, st.Size)!;
             if (maxWidth < dots.Width) line.Runs.Clear();
             else
             {

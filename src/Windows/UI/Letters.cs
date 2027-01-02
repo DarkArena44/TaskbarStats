@@ -97,6 +97,8 @@ public static unsafe class Letters
 
     static readonly string[] Families = ["Segoe UI Variable Text", "Segoe UI"];
     static readonly nint Factory = CreateFactory();
+    /// <summary>The same one, where Windows can draw letters without moving them to whole pixels. 0 before Windows 8.1.</summary>
+    static readonly nint Smooth = FindSmooth();
     static readonly string Family = "Segoe UI";
     static readonly Face Normal, Strong;
     static readonly bool HasClearType;
@@ -153,6 +155,14 @@ public static unsafe class Letters
         nint factory;
         var id = new Guid("b859ee5a-d838-4b5b-a2e8-1adc7d93db48");
         Com.Check(DWriteCreateFactory(0, &id, &factory));
+        return factory;
+    }
+
+    static nint FindSmooth()
+    {
+        nint factory = 0;
+        var id = new Guid("0439fc60-ca44-4994-8dee-3a9af7b732ec"); // IDWriteFactory2
+        _ = ((delegate* unmanaged<nint, Guid*, nint*, int>)Com.Method(Factory, 0))(Factory, &id, &factory);
         return factory;
     }
 
@@ -411,6 +421,7 @@ public static unsafe class Letters
     static void Draw(Surface target, Run run, double size, float x, float y, Place place, uint color, bool clearType)
     {
         if (color >> 24 == 0) return;
+        if (!clearType && Smooth != 0 && DrawSmooth(target, run, (float)size, x * place.Scale + place.X, MathF.Round(y * place.Scale + place.Y), place.Scale, color)) return;
         // The same steps in 32 bits as WPF, because their rounding shows.
         float em = (float)size, scale = em * place.Scale, scaleY = scale * scale / scale;
         int mode;
@@ -523,6 +534,44 @@ public static unsafe class Letters
         }
 
         int At(int i, int j) => (uint)i < (uint)width && (uint)j < (uint)height ? _alpha[j * width + i] : 0;
+    }
+
+    /// <summary>Letters with their true shapes and places, as on a Mac. x and y are in pixels.</summary>
+    static bool DrawSmooth(Surface target, Run run, float em, float x, float y, float scale, uint color)
+    {
+        float left = MathF.Floor(x);
+        nint analysis = 0;
+        fixed (ushort* glyphs = run.Glyphs)
+        fixed (float* advances = run.Advances, offsets = run.Offsets)
+        {
+            var glyphRun = new GlyphRun { Face = run.Face.Pointer, Size = em, Count = run.Glyphs.Length, Glyphs = glyphs, Advances = advances, Offsets = offsets, Level = run.Level };
+            float* matrix = stackalloc float[6] { scale, 0, 0, scale, x - left, 0 };
+            if (((delegate* unmanaged<nint, GlyphRun*, float*, int, int, int, int, float, float, nint*, int>)Com.Method(Smooth, 30))
+                (Smooth, &glyphRun, matrix, 5 /* NATURAL_SYMMETRIC */, 0 /* natural */, 1 /* no grid */, 1 /* grayscale */, 0, 0, &analysis) < 0) return false;
+        }
+        try
+        {
+            var bounds = stackalloc int[4];
+            if (((delegate* unmanaged<nint, int, int*, int>)Com.Method(analysis, 3))(analysis, 0, bounds) < 0) return false;
+            int width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
+            if (width <= 0 || height <= 0) return true;
+            if (_alpha.Length < width * height) _alpha = new byte[width * height];
+            fixed (byte* alpha = _alpha)
+                if (((delegate* unmanaged<nint, int, int*, byte*, uint, int>)Com.Method(analysis, 4))(analysis, 0, bounds, alpha, (uint)(width * height)) < 0) return false;
+            float gamma, contrast, level;
+            if (((delegate* unmanaged<nint, nint, float*, float*, float*, int>)Com.Method(analysis, 5))(analysis, Parameters, &gamma, &contrast, &level) < 0) return false;
+            SetGamma(gamma < 1 || !OnScreen ? 0 : Math.Min(12, (int)((gamma - 1f) * 10f)));
+            ApplyContrast(contrast, width * height);
+            int x0 = (int)left + bounds[0], y0 = (int)y + bounds[1];
+            for (int py = Math.Max(y0, target.Y); py < Math.Min(y0 + height, target.Y + target.Height); py++)
+            {
+                uint* pixels = target.Row(py);
+                for (int px = Math.Max(x0, target.X); px < Math.Min(x0 + width, target.X + target.Width); px++)
+                    Blend(_alpha[(py - y0) * width + px - x0], color, ref pixels[px]);
+            }
+            return true;
+        }
+        finally { Com.Release(analysis); }
     }
 
     /// <summary>The pixels touched between two places, as the rasterizer sees them.</summary>

@@ -70,17 +70,24 @@ internal sealed unsafe partial class ProcessTable
         // The services of Windows work together. It does not always say where they are.
         if (process.Path is not { } path) return ("Windows " + process.Name, process.Name);
         bool isWindows = path.StartsWith(Windows, StringComparison.OrdinalIgnoreCase);
-        // A part of a program is in its folder, or in one below, and was started by it. Shops keep their games there, which are programs of their own.
+        // A part of a program was started by it, and has its name or is in its folder, or in one below. Shops keep their games there, which are programs of their own.
         if (!isWindows && !path.Contains(@"\steamapps\", StringComparison.OrdinalIgnoreCase) && !path.Contains(@"\Games\", StringComparison.OrdinalIgnoreCase)
             && _processes.Find(p => p.Pid == process.Parent) is { Path: { } above } parent && parent.Created < process.Created && parent.Session == process.Session
-            && above.LastIndexOf('\\') is > 2 and var folder && path.StartsWith(above[..(folder + 1)], StringComparison.OrdinalIgnoreCase) && !above.StartsWith(Windows, StringComparison.OrdinalIgnoreCase))
+            && !above.StartsWith(Windows, StringComparison.OrdinalIgnoreCase)
+            && (parent.Name.Equals(process.Name, StringComparison.OrdinalIgnoreCase) && !IsTool(parent)
+                || above.LastIndexOf('\\') is > 2 and var folder && path.StartsWith(above[..(folder + 1)], StringComparison.OrdinalIgnoreCase)))
         {
             var whole = SoftwareOf(parent);
             return (whole.Key, whole.Name);
         }
         // The same file twice is the same program, except for servers and tools, which are told apart.
-        if (!_consoles.TryGetValue(path, out bool console)) _consoles.Add(path, console = IsConsole(path));
-        return console ? null : isWindows ? ("Windows " + process.Name, process.Name) : ($"{process.Session} {path.ToUpperInvariant()}", process.Name);
+        return IsTool(process) ? null : isWindows ? ("Windows " + process.Name, process.Name) : ($"{process.Session} {path.ToUpperInvariant()}", process.Name);
+    }
+
+    private bool IsTool(Proc process)
+    {
+        if (!_consoles.TryGetValue(process.Path!, out bool console)) _consoles.Add(process.Path!, console = IsConsole(process.Path!));
+        return console;
     }
 
     /// <summary>Servers and tools do their work without a window.</summary>

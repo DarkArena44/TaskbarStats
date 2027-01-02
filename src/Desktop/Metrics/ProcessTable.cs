@@ -67,6 +67,9 @@ internal sealed unsafe partial class ProcessTable
         // The pages of Safari, and of the other apps that show some, are processes of macOS.
         if (path is not null && path.Contains("/WebKit.framework/", StringComparison.Ordinal)) path = ReadPath(Native.responsibility_get_pid_responsible_for_pid(process.Pid));
         int end = path?.IndexOf(".app/", StringComparison.Ordinal) ?? -1;
+        // An app that was updated while it runs is no longer where its other processes are.
+        if (end < 0 && process.Name != "" && _processes.Find(p => p.Path?.Contains($"/{process.Name}.app/", StringComparison.Ordinal) == true) is { } part)
+            end = (path = part.Path!).IndexOf(".app/", StringComparison.Ordinal);
         if (end >= 0) return (path![..end], Path.GetFileName(path[..end]));
         // The services of macOS work together. Servers and tools of the user are told apart.
         return process.Path is { } service && (service.StartsWith("/System/", StringComparison.Ordinal) || service.StartsWith("/usr/libexec/", StringComparison.Ordinal)) ? (service, process.Name) : null;

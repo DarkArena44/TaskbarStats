@@ -63,10 +63,10 @@ clang "$tool-busy.c" -o "$app/tbs-busy"
 "$app/tbs-busy" part & part=$!
 sleep 5; "$tool" click $(at 11); sleep 2; "$tool" down; sleep 1
 read -r px py pw ph <<< "$(windows | awk '$4 > 200')"
-"$tool" click $((px + 150)) $((py + ph - 173)); sleep 2; shot line
+"$tool" click $((px + 150 * pw / 296)) $((py + ph - 173 * pw / 296)); sleep 2; shot line
 kill -0 "$busy" || fail 'A click beside the cross ended a program'
-"$tool" move $((px + 279)) $((py + ph - 173)); sleep 2; shot cross
-"$tool" click $((px + 279)) $((py + ph - 173)); sleep 0.3; "$tool" click $((px + 279)) $((py + ph - 173)); sleep 1; shot ended; sleep 4
+"$tool" move $((px + 279 * pw / 296)) $((py + ph - 173 * pw / 296)); sleep 2; shot cross
+"$tool" click $((px + 279 * pw / 296)) $((py + ph - 173 * pw / 296)); sleep 0.3; "$tool" click $((px + 279 * pw / 296)) $((py + ph - 173 * pw / 296)); sleep 1; shot ended; sleep 4
 if kill -0 "$busy" 2> /dev/null || kill -0 "$part" 2> /dev/null; then kill -9 "$busy" "$part"; fail 'The cross did not end the whole program'; fi
 [ "$(count)" = 2 ] || fail 'The panel closed with the program'
 "$tool" escape; sleep 1
@@ -76,7 +76,7 @@ pgrep -x tbs-left && pgrep -x tbs-held || fail 'The apps for the cleaning do not
 while [ $((SECONDS - started)) -lt 65 ]; do sleep 1; done
 "$tool" click $(at 28); sleep 2; shot ram-before
 read -r px py pw ph <<< "$(windows | awk '$4 > 200')"
-"$tool" click $((px + 255)) $((py + 304)); sleep 1; shot cleaning
+"$tool" click $((px + 255 * pw / 296)) $((py + 304 * pw / 296)); sleep 1; shot cleaning
 for n in 1 2 3 4; do sleep 2; shot "cleaned$n"; done
 pgrep -x tbs-left && fail 'The cleaning left a closed app'
 kill "$held" || fail 'The cleaning ended an app in use'

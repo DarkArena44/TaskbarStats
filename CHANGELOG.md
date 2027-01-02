@@ -1,5 +1,9 @@
 # Versions
 
+## 1.12.2
+
+- **Mac :** les panneaux sont plus petits sur les petits écrans, par exemple de 25 % sur un MacBook de 13 pouces.
+
 ## 1.12.1
 
 - **Windows :** les panneaux reprennent leur taille d'avant, avec les lettres lissées de la 1.12.0.

@@ -133,12 +133,13 @@ public sealed class PanelWindow : LayeredWindow
         {
             if (View.Height == drawn) return;
             drawn = View.Height;
-            double width = PanelView.PanelWidth / 2 * scale, height = drawn * scale, gap = margin * scale;
+            double width = View.Width * scale, height = drawn * scale, gap = margin * scale;
             double x = Math.Clamp(strip.Left + itemCentre * scale - width / 2, work.Left + gap, Math.Max(work.Left + gap, work.Right - gap - width));
             double y = taskbarOnTop ? top + gap : bottom - gap - height;
             Taskbar.Move(Handle, (int)x, (int)y);
         };
         View.Changed += _place;
+        View.Zoom = 1.05;
         View.Fit(Math.Max(100, (bottom - top) / scale - 2 * margin));
         _place();
         Show(true, activate: true);

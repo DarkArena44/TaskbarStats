@@ -112,8 +112,8 @@ public sealed class PopupWindow : PlainWindow
     {
         var s = _bar.Screen;
         double top = Math.Min(s.Screen.Top - s.Camera - _bar.View.Height, s.Free.Top) - Gap;
-        // Two thirds of a small screen at most, for most panels.
-        if (Content is PanelView panel) panel.Zoom = Math.Clamp(s.Screen.Height / 1200, 0.75, 1);
+        // About two thirds of a small screen, for most panels.
+        if (Content is PanelView panel) panel.Zoom = Math.Clamp(s.Screen.Height / 1200, 0.75, 1) * 1.05;
         Content.Fit(Math.Max(100, top - s.Free.Y - Gap));
         double width = Content.Width, left = _bar.Left + _centre - width / 2;
         Move(Math.Round(Math.Clamp(left, s.Screen.X + Gap, s.Screen.X + s.Screen.Width - Gap - width)), top);

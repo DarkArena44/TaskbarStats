@@ -64,14 +64,16 @@ Start-Sleep 5
 Start-Sleep 2
 $panel = [Win]::Visible($app.Id) | Where-Object { $_.B - $_.T -gt 200 }
 if (-not $panel) { throw 'The panel did not open again' }
-[Win]::SetCursorPos($panel.L + 150, $panel.B - 173) | Out-Null
+$zoom = ($panel.R - $panel.L) / 296
+Write-Host "Panel: $($panel.R - $panel.L) x $($panel.B - $panel.T)"
+[Win]::SetCursorPos($panel.L + 150 * $zoom, $panel.B - 173 * $zoom) | Out-Null
 Start-Sleep 2
 Shot 'line'
 if ($busy.HasExited) { throw 'The mouse alone ended a program' }
 [Win]::Click()
 Start-Sleep 1
 if ($busy.HasExited) { throw 'A click beside the cross ended a program' }
-[Win]::SetCursorPos($panel.L + 279, $panel.B - 173) | Out-Null
+[Win]::SetCursorPos($panel.L + 279 * $zoom, $panel.B - 173 * $zoom) | Out-Null
 Start-Sleep 2
 Shot 'cross'
 [Win]::Click()
@@ -95,7 +97,7 @@ while (((Get-Date) - $started).TotalSeconds -lt 65) { Start-Sleep 1 }
 [Win]::Click()
 Start-Sleep 2
 $panel = [Win]::Visible($app.Id) | Where-Object { $_.B - $_.T -gt 200 }
-[Win]::SetCursorPos($panel.L + 255, $panel.T + 304) | Out-Null
+[Win]::SetCursorPos($panel.L + 255 * $zoom, $panel.T + 304 * $zoom) | Out-Null
 Shot 'ram-before'
 [Win]::Click()
 Start-Sleep 1

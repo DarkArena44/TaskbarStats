@@ -1,5 +1,9 @@
 # Versions
 
+## 1.12.4
+
+- Les panneaux sont 5 % plus grands, sur Windows et sur Mac.
+
 ## 1.12.3
 
 - **Processeur :** dans la liste des logiciels, 1 % veut maintenant dire 1 % de tout le processeur, comme pour le total. Plus rien ne dépasse 100 %.

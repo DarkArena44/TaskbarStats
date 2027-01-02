@@ -1,5 +1,9 @@
 # Versions
 
+## 1.12.1
+
+- **Windows :** les panneaux reprennent leur taille d'avant, avec les lettres lissées de la 1.12.0.
+
 ## 1.12.0
 
 - **Windows, un affichage bien plus beau :** les lettres sont lissées comme sur Mac, et les panneaux sont plus grands quand l'écran est réglé sur 100 %. Ils font 50 % de plus sur un écran 1440p.

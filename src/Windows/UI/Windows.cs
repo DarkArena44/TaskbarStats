@@ -116,10 +116,6 @@ public sealed class PanelWindow : LayeredWindow
         View = view;
     }
 
-    /// <summary>At 100 %, letters have so few pixels that they look rough: the panel takes as much of the screen as on a Mac.</summary>
-    public static double Zoom(BarWindow bar) =>
-        Math.Clamp(Math.Min(1.5, Taskbar.WorkArea(bar.Handle).Height / 900.0) / bar.Scale, 1, 1.5);
-
     /// <summary>Opens above the bar, centred on the clicked item, inside the screen.</summary>
     public void ShowAbove(BarWindow bar, double itemCentre)
     {
@@ -137,7 +133,7 @@ public sealed class PanelWindow : LayeredWindow
         {
             if (View.Height == drawn) return;
             drawn = View.Height;
-            double width = View.Width * scale, height = drawn * scale, gap = margin * scale;
+            double width = PanelView.PanelWidth / 2 * scale, height = drawn * scale, gap = margin * scale;
             double x = Math.Clamp(strip.Left + itemCentre * scale - width / 2, work.Left + gap, Math.Max(work.Left + gap, work.Right - gap - width));
             double y = taskbarOnTop ? top + gap : bottom - gap - height;
             Taskbar.Move(Handle, (int)x, (int)y);

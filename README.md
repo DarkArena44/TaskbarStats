@@ -4,19 +4,15 @@
 
 # TaskbarStats
 
-**Ton processeur, ta RAM, ton disque, ton réseau et ta carte graphique, toujours sous les yeux.**<br>
-Dans la barre des tâches de Windows et dans la barre des menus du Mac.
+**Processeur, RAM, disque, réseau et carte graphique en direct,<br>dans la barre des tâches de Windows et la barre des menus du Mac.**
 
-[![Dernière version](https://img.shields.io/github/v/release/DarkArena44/TaskbarStats?label=version&color=3F8FF7)](https://github.com/DarkArena44/TaskbarStats/releases/latest)
+[![Version](https://img.shields.io/github/v/release/DarkArena44/TaskbarStats?label=version&color=3F8FF7)](https://github.com/DarkArena44/TaskbarStats/releases/latest)
 [![Tests](https://img.shields.io/github/actions/workflow/status/DarkArena44/TaskbarStats/build.yml?branch=main&label=tests)](https://github.com/DarkArena44/TaskbarStats/actions/workflows/build.yml)
-![Windows et macOS](https://img.shields.io/badge/Windows%20%7C%20macOS-2C2C2C)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-2C2C2C)](LICENSE)
 
 <a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe"><img src="docs/download-windows.svg" height="64" alt="Télécharger pour Windows 10 et 11"></a>
 &nbsp;
 <a href="https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg"><img src="docs/download-mac.svg" height="64" alt="Télécharger pour Mac (puce Apple)"></a>
-
-<sub>Gratuit, léger et open source · Windows 10 et 11, Mac M1 et plus récents · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases)</sub>
 
 <br>
 
@@ -24,9 +20,15 @@ Dans la barre des tâches de Windows et dans la barre des menus du Mac.
 
 </div>
 
-## Un clic, tous les détails
+## Fonctionnalités
 
-Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
+Un clic sur une valeur ouvre son panneau, avec le nom du composant, sa charge et son historique.
+
+- **Apps les plus gourmandes**, sur une seule ligne par logiciel, avec une croix pour les fermer.
+- **Nettoyage de la RAM** en un clic, sans fermer les logiciels ouverts.
+- **Santé du disque** : température, usure, total des données lues et écrites.
+- **Réseau** : débits, latence, coupures et adresses IP.
+- **Mise à jour intégrée** avec le bouton « MAJ », qui garde les réglages.
 
 <table>
 <tr>
@@ -38,114 +40,47 @@ Clique sur une valeur pour ouvrir son panneau. Clique ailleurs pour le fermer.
 </tr>
 </table>
 
-- **Ton matériel :** chaque panneau donne le nom du composant, sa charge et son historique.
-- **Les apps gourmandes :** tu vois lesquelles utilisent le processeur, la mémoire, le disque, le réseau ou la carte graphique, avec une seule ligne par logiciel.
-- **Fin de tâche :** passe la souris sur une app et clique sur la croix pour la fermer.
-- **Nettoyer la RAM :** un bouton libère la mémoire inutilisée et termine ce qui reste des logiciels fermés, sans toucher à ceux qui sont ouverts.
-- **La santé du disque :** température, usure et total des données lues et écrites.
-- **La connexion :** débits, latence, coupures et adresses IP.
-- **Les mises à jour :** le bouton « MAJ » installe la dernière version et garde tes réglages.
-
-## Toute légère
-
-L'app reste ouverte toute la journée, alors elle se fait oublier : une dizaine de Mo de mémoire et moins de 0,5 % d'un seul cœur du processeur. Elle a été réécrite de l'intérieur pour ça, sans changer son apparence.
-
-| Au repos | Windows | Mac M1 |
-|---|---|---|
-| **Mémoire** | **12 Mo** <sub>(avant : 102 Mo)</sub> | **15 Mo** <sub>(avant : 132 Mo)</sub> |
-| **Processeur** | **0,42 % d'un cœur** <sub>(avant : 3,9 %)</sub> | **0,46 % d'un cœur** <sub>(avant : 3,1 %)</sub> |
-| **Téléchargement** | **3,7 Mo** <sub>(avant : 60 Mo)</sub> | **5,5 Mo** <sub>(avant : 42 Mo)</sub> |
-
-<sub>Versions 1.7.0 et 1.9.0, mesurées pendant 30 à 95 secondes. Au repos : panneaux fermés ; pour la 1.7.0 sur Mac, l'app était en cours d'utilisation. Les valeurs changent un peu d'un ordinateur à l'autre.</sub>
-
-## Aussi sur Mac
-
-Les valeurs se placent en haut de chaque écran, au milieu ou juste à droite des menus. Sur un Mac à encoche, elles s'affichent dessous.
-
 <div align="center">
-<img src="docs/Mac.png" width="880" alt="TaskbarStats dans la barre des menus d'un Mac, avec un panneau ouvert">
+<br>
+<img src="docs/Mac.png" width="880" alt="TaskbarStats dans la barre des menus d'un Mac, avec le panneau RAM ouvert">
 </div>
+
+## Performances
+
+| Panneaux fermés | Windows | Mac M1 |
+|---|---|---|
+| **Mémoire** | 12 Mo | 15 Mo |
+| **Processeur** | moins de 0,5 % d'un cœur | moins de 0,5 % d'un cœur |
+| **Téléchargement** | 3,8 Mo | 5,5 Mo |
 
 ## Installation
 
-### Windows
+| | Windows | macOS |
+|---|---|---|
+| **Configuration** | Windows 10 ou 11, 64 bits | macOS 14 ou plus récent, puce Apple (M1 et suivantes) |
+| **Installer** | Ouvrir [`TaskbarStats-Setup.exe`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe) et suivre les étapes | Ouvrir [`TaskbarStats-macOS.dmg`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg) et glisser l'app dans Applications |
+| **Si le système bloque l'ouverture** | « Informations complémentaires », puis « Exécuter quand même » | Réglages Système > Confidentialité et sécurité, puis « Ouvrir quand même » |
+| **Désinstaller** | Paramètres > Applications | Décocher « Lancer au démarrage », quitter l'app, puis la mettre à la corbeille |
 
-<img src="docs/Setup.png" width="400" align="right" alt="La fenêtre d'installation">
+Un clic droit sur les valeurs permet de quitter l'app et de choisir si elle se lance au démarrage.
 
-1. Télécharge et ouvre [`TaskbarStats-Setup.exe`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-Setup.exe).
-2. Clique sur « Suivant », choisis le dossier, puis clique sur « Installer ».
+## Confidentialité
 
-Il faut Windows 10 ou 11 en 64 bits, sans droits administrateur.
+Aucune donnée n'est collectée. L'app contacte seulement Cloudflare, pour mesurer la latence et afficher l'adresse IP publique, et GitHub pour les mises à jour.
 
-> [!NOTE]
-> Si Windows bloque l'ouverture, clique sur « Informations complémentaires », puis sur « Exécuter quand même ».
+## Compilation
 
-Pour désinstaller : Paramètres > Applications.
+Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download) et les outils C++ de Visual Studio (Windows) ou de Xcode (Mac). Les fichiers sont créés dans `dist`.
 
-<br clear="right">
-
-### macOS
-
-1. Télécharge et ouvre [`TaskbarStats-macOS.dmg`](https://github.com/DarkArena44/TaskbarStats/releases/latest/download/TaskbarStats-macOS.dmg).
-2. Glisse TaskbarStats dans Applications, puis ouvre l'app.
-
-Il faut une puce Apple (M1 ou plus récente) et macOS 14 ou plus récent.
-
-> [!NOTE]
-> Le Mac bloque la première ouverture, car l'app n'est pas enregistrée chez Apple. Ferme le message, va dans Réglages Système > Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
-
-Pour désinstaller : clic droit sur les valeurs, décoche « Lancer au démarrage », quitte l'app, puis mets-la à la corbeille.
-
-## Questions fréquentes
-
-<details>
-<summary><b>Comment quitter l'app ou l'empêcher de démarrer avec l'ordinateur ?</b></summary>
-<br>
-
-Fais un clic droit sur les valeurs : le menu propose « Quitter » et le lancement au démarrage.
-</details>
-
-<details>
-<summary><b>Pourquoi un tiret (–) à la place d'une valeur ?</b></summary>
-<br>
-
-Ton ordinateur ne donne pas cette information. C'est le cas du décodage vidéo sur macOS, par exemple.
-</details>
-
-<details>
-<summary><b>Pourquoi un cadenas à la place de la croix ?</b></summary>
-<br>
-
-Le système a besoin de ce programme, ou il appartient à un autre utilisateur. TaskbarStats ne peut donc pas le fermer.
-
-Avec la croix, l'app se ferme tout de suite, comme avec le gestionnaire des tâches : enregistre ton travail avant.
-</details>
-
-<details>
-<summary><b>L'app envoie-t-elle mes données ?</b></summary>
-<br>
-
-Non. Elle contacte seulement Cloudflare, pour mesurer la latence et trouver ton adresse IP publique, et GitHub quand tu cliques sur « MAJ ».
-</details>
-
-<details>
-<summary><b>Comment compiler l'app moi-même ?</b></summary>
-<br>
-
-Il faut le [SDK .NET 10](https://dotnet.microsoft.com/download), avec les outils C++ de Visual Studio sur Windows ou ceux de Xcode sur Mac.
-
-- **Windows :** installe [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 ou plus récent, puis lance `build.ps1`.
-- **macOS :** lance `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh`.
-
-Les fichiers sont créés dans le dossier `dist`.
-</details>
+- **Windows** : installer [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 ou plus récent, puis lancer `build.ps1`.
+- **macOS** : `pip3 install dmgbuild==1.6.5`, puis `./build-mac.sh`.
 
 ---
 
 <div align="center">
 <sub>
 
-[Nouveautés](CHANGELOG.md) · [Signaler un problème](https://github.com/DarkArena44/TaskbarStats/issues) · [Licence MIT](LICENSE)
+[Nouveautés](CHANGELOG.md) · [Toutes les versions](https://github.com/DarkArena44/TaskbarStats/releases) · [Signaler un problème](https://github.com/DarkArena44/TaskbarStats/issues) · [Licence MIT](LICENSE)
 
 Inspiré de [Stats](https://github.com/exelban/stats) pour macOS. Les captures montrent des valeurs d'exemple.
 
